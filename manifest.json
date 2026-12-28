@@ -6,7 +6,24 @@
   "author": "Jeff Jessie",
   "license": "MIT",
   "description": "Capture what you learn: fixes, notes, links and follow-ups",
-  "kinds": ["overlay"],
-  "entryPoints": { "overlay": "Capture.qml" },
+  "kinds": ["overlay", "bar-widget"],
+  "entryPoints": { "overlay": "Capture.qml", "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Recall Notes",
+    "description": "Opens a new note, or your saved notes with a right click",
+    "category": "Productivity",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": { "showBarIcon": true },
+    "schema": [
+      {
+        "key": "showBarIcon",
+        "type": "boolean",
+        "label": "Show bar icon",
+        "description": "Hide the icon here instead of removing it: removing it from the bar also turns off the overlay and its keys.",
+        "defaultValue": true
+      }
+    ]
+  },
   "keepLoaded": true
 }

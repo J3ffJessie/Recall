@@ -10,7 +10,7 @@ Capture work fixes, study notes, links and follow-ups from anywhere on the deskt
 omarchy plugin add https://github.com/J3ffJessie/Recall.git --enable
 ```
 
-Needs Node 24 or later with built-in SQLite (Omarchy's own `nodejs` package works). This adds no keys: see [Installation details](#installation-details) for those, the `recall` command, and the other way to install.
+Needs Node 24 or later with built-in SQLite (Omarchy's own `nodejs` package works). This puts a notebook icon on the right of the bar: click it for a new note, or right-click it for your saved notes. To open it with the keyboard, click **Set up keys** in the form. See [Installation details](#installation-details) for the `recall` command and the other way to install.
 
 ## Remove
 
@@ -24,12 +24,13 @@ Your notes are kept in `~/.local/share/recall/`. If you installed with `./instal
 
 Recall is a personal notebook for the small things worth keeping: the fix that took an hour to find, something you just learned, a page to read, a task to come back to. Press a key, or say "open recall", and a form opens over whatever you are doing. Type or dictate the note, press Enter, and it closes again.
 
-It has two parts:
+It has three parts:
 
 - **An overlay** for the [Omarchy](https://omarchy.org) shell, to capture, search, edit and delete notes by keyboard, mouse or voice.
+- **A bar icon**, to open the overlay with the mouse.
 - **The `recall` command**, to do the same from a terminal or a script, and to export notes as Markdown.
 
-Both use one SQLite database on this machine. There is no account and no sync, and recall itself never uses the network.
+They all use one SQLite database on this machine. There is no account and no sync, and recall itself never uses the network.
 
 Current version: 0.1.0, an early version for local use and testing.
 
@@ -45,7 +46,7 @@ Current version: 0.1.0, an early version for local use and testing.
 
 ## Capture
 
-Press **SUPER+N**.
+Press **SUPER+N**, or click the bar icon.
 
 | Key | Action |
 |---|---|
@@ -55,13 +56,14 @@ Press **SUPER+N**.
 | Space | turn shareable on or off, when it has focus |
 | Ctrl+1 to 4 | TIL, Fix, Read, Task |
 | Ctrl+L | show your saved notes |
+| Ctrl+K | set up the keys that open recall |
 | Esc, a click outside, SUPER+N | close and keep the draft |
 
 If a save fails, the overlay stays open, or comes back, with your text.
 
 ## Saved notes
 
-Press **SUPER+ALT+N**, or Ctrl+L in the form. The newest notes come first.
+Press **SUPER+ALT+N**, right-click the bar icon, or press Ctrl+L in the form. The newest notes come first.
 
 | Key | Action |
 |---|---|
@@ -70,9 +72,28 @@ Press **SUPER+ALT+N**, or Ctrl+L in the form. The newest notes come first.
 | Enter, or a click | edit it: Enter saves, Esc goes back to the list |
 | Ctrl+D | delete it, after a second Ctrl+D |
 | Ctrl+N | start a new note |
+| Ctrl+K | set up the keys that open recall |
 | Esc, a click outside, SUPER+ALT+N | close |
 
 Leaving an edit without saving keeps the changes in memory. The list marks that note, and opening it again brings them back. To drop them, undo them with Ctrl+Z before leaving. A new note you had started waits while you edit others.
+
+## Keys that open recall
+
+Click **Set up keys** in the overlay, press Ctrl+K there, or middle-click the bar icon. It shows which keys open recall now, and its button opens `~/.config/hypr/bindings.lua` in your editor, like Setup > Keyboard > Keybindings in the Omarchy menu.
+
+For keys that are not set up, it suggests lines with keys that nothing else uses, and copies them for you to paste at the end of the file. Recall never changes the file itself here. It knows its keys by their descriptions, "Recall capture" and "Recall notes", so keep those if you change a key.
+
+## Bar icon
+
+Move the icon like any other widget, for example with `omarchy bar move io.github.j3ffjessie.recall --section left`.
+
+To hide it, turn off "Show bar icon" in its settings, or run:
+
+```
+omarchy bar set io.github.j3ffjessie.recall showBarIcon false --json
+```
+
+Do not take it off the bar instead: Omarchy then disables the whole plugin, so the keys and voice stop working too.
 
 ## Voice
 
@@ -167,7 +188,7 @@ Recall can be installed in two ways. Use one or the other, not both.
 omarchy plugin add https://github.com/J3ffJessie/Recall.git --enable
 ```
 
-This installs the overlay with its helper inside `~/.config/omarchy/plugins/io.github.j3ffjessie.recall/`, and changes nothing else. Add the keys yourself in `~/.config/hypr/bindings.lua`:
+This installs the overlay and the bar icon, with their helper, inside `~/.config/omarchy/plugins/io.github.j3ffjessie.recall/`, and adds the icon to the bar. Add the keys with **Set up keys** in the overlay, or yourself in `~/.config/hypr/bindings.lua`:
 
 ```lua
 o.bind("SUPER + N", "Recall capture", "omarchy-shell shell toggle io.github.j3ffjessie.recall")
@@ -204,7 +225,7 @@ The installer puts things here:
 |---|---|
 | The command | `~/.local/bin/recall` |
 | Its helper | `~/.local/lib/recall/` |
-| The overlay | `~/.config/omarchy/plugins/io.github.j3ffjessie.recall/` |
+| The overlay and bar icon | `~/.config/omarchy/plugins/io.github.j3ffjessie.recall/` |
 | SUPER+N and SUPER+ALT+N | a marked block in `~/.config/hypr/bindings.lua`, which is backed up first |
 
 If something else already uses either key, the installer stops before changing anything.
@@ -234,7 +255,7 @@ Simulated key presses cannot test these:
 
 | Path | Holds |
 |---|---|
-| the root | the overlay, where Omarchy looks for it: `manifest.json`, `Capture.qml` (form, voice, saving), `NotesView.qml` (saved notes), `CaptureModel.js` (logic without QML), `i18n/` (its text) |
+| the root | the overlay, where Omarchy looks for it: `manifest.json`, `Capture.qml` (form, voice, saving), `NotesView.qml` (saved notes), `KeysView.qml` (the key setup), `BarWidget.qml` (the bar icon), `CaptureModel.js` (logic without QML), `i18n/` (its text) |
 | `helper/` | the command: `cli.mjs`, `store.mjs` (database), `markdown.mjs` (export and edit format), `migrations/` |
 | `bin/recall` | the launcher that `install.sh` fills in |
 | `test/` | unit, command, installer and live tests |

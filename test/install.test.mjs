@@ -41,7 +41,7 @@ function home(bindings = ORIGINAL) {
   writeFileSync(join(dir, '.config/omarchy/shell.json'), '{}')
   const source = join(dir, 'source')
   mkdirSync(source)
-  for (const name of ['install.sh', 'uninstall.sh', 'bin', 'helper', 'Capture.qml', 'NotesView.qml', 'CaptureModel.js', 'i18n', 'manifest.json']) cpSync(join(repo, name), join(source, name), { recursive: true })
+  for (const name of ['install.sh', 'uninstall.sh', 'bin', 'helper', 'Capture.qml', 'NotesView.qml', 'KeysView.qml', 'BarWidget.qml', 'CaptureModel.js', 'i18n', 'manifest.json']) cpSync(join(repo, name), join(source, name), { recursive: true })
   const script = (name, args = [], env = {}) => {
     writeFileSync(join(dir, 'moves'), '0')
     return run(join(source, name), args, { env: { HOME: dir, XDG_DATA_HOME: '', RECALL_DB: '', RECALL_TEST_SKIP_LINT: '1', PATH: `${dir}/stubs:${process.env.PATH}`, ...env } })
@@ -139,6 +139,18 @@ describe('install', { concurrency: 4 }, () => {
       assert.notEqual((await script('install.sh')).code, 0)
       await script('uninstall.sh')
       assert.deepEqual(snapshot(), before)
+    }
+  })
+
+  test('every entry point is in the build folder', async () => {
+    const { dir, script } = home()
+    assert.equal((await script('install.sh')).code, 0)
+    const plugin = join(dir, '.config/omarchy/plugins/io.github.j3ffjessie.recall')
+    const { entryPoints } = JSON.parse(readFileSync(join(plugin, 'manifest.json'), 'utf8'))
+    assert.deepEqual(Object.keys(entryPoints).sort(), ['barWidget', 'overlay'])
+    for (const path of Object.values(entryPoints)) {
+      assert.match(path, /^\d+\//)
+      assert.ok(statSync(join(plugin, path)).isFile())
     }
   })
 

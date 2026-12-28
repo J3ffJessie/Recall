@@ -151,7 +151,7 @@ mkdir "$staging"
 mkdir "$staging/$build"
 cp -r ./*.qml ./*.js i18n "$staging/$build"
 jq --arg id "$id" --arg name "Recall Notes${name#recall}" --arg build "$build" \
-  '.id = $id | .name = $name | .entryPoints.overlay = $build + "/" + .entryPoints.overlay' \
+  '.id = $id | .name = $name | .barWidget.displayName = $name | .entryPoints[] |= $build + "/" + .' \
   manifest.json >"$staging/manifest.json"
 omarchy-plugin-validate "$staging"
 

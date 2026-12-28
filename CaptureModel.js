@@ -182,10 +182,56 @@ function isDictated(length, changes, elapsedMs) {
   return length > 1 && (changes === 1 || elapsedMs / length < 15)
 }
 
+// ---- the keys that open recall
+
+// Hyprland cannot say what a key from a Lua config runs, so a key is known by
+// its description, here and in install.sh. The first free key is suggested.
+var OPENERS = [
+  { name: "capture", description: "Recall capture", payload: "",
+    keys: ["SUPER + N", "SUPER + CTRL + N", "SUPER + CTRL + SHIFT + N", "SUPER + CTRL + J"] },
+  { name: "notes", description: "Recall notes", payload: " notes",
+    keys: ["SUPER + ALT + N", "SUPER + CTRL + ALT + N", "SUPER + SHIFT + ALT + N", "SUPER + CTRL + ALT + J"] }
+]
+
+// What `hyprctl binds -j` printed as [{ key, description }], or null.
+function parseBinds(exitCode, output) {
+  if (exitCode !== 0) return null
+  try {
+    var binds = JSON.parse(output)
+    if (!Array.isArray(binds)) return null
+    return binds.map(function(bind) {
+      var mask = Number(bind.modmask) || 0
+      var parts = [[64, "SUPER"], [4, "CTRL"], [1, "SHIFT"], [8, "ALT"]].filter(function(mod) { return mask & mod[0] }).map(function(mod) { return mod[1] })
+      return { key: parts.concat(String(bind.key || "code:" + bind.keycode).toUpperCase()).join(" + "), description: String(bind.description || "") }
+    })
+  } catch (e) {
+    return null
+  }
+}
+
+function boundKeys(binds) {
+  var found = {}
+  OPENERS.forEach(function(opener) {
+    found[opener.name] = binds.filter(function(bind) { return bind.description === opener.description })
+      .map(function(bind) { return bind.key }).join(", ")
+  })
+  return found
+}
+
+// The lines for bindings.lua that set up the missing keys.
+function bindLines(binds, pluginId) {
+  var bound = boundKeys(binds)
+  return OPENERS.filter(function(opener) { return !bound[opener.name] }).map(function(opener) {
+    var free = opener.keys.filter(function(key) { return !binds.some(function(bind) { return bind.key === key }) })
+    return 'o.bind("' + (free[0] || opener.keys[0]) + '", "' + opener.description + '", "omarchy-shell shell toggle ' + pluginId + opener.payload + '")'
+  }).join("\n")
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     TYPES: TYPES, newId: newId, parseTags: parseTags, message: message, parseReply: parseReply, step: step,
     parseNotes: parseNotes, filterNotes: filterNotes, title: title, noteDraft: noteDraft,
-    spokenTags: spokenTags, spokenSource: spokenSource, parseVoice: parseVoice, insertion: insertion, isDictated: isDictated
+    spokenTags: spokenTags, spokenSource: spokenSource, parseVoice: parseVoice, insertion: insertion, isDictated: isDictated,
+    parseBinds: parseBinds, boundKeys: boundKeys, bindLines: bindLines
   }
 }

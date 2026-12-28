@@ -67,17 +67,35 @@ test('every save-state transition', () => {
 
 test('every string the overlay asks for exists', () => {
   const strings = JSON.parse(readFileSync(new URL('i18n/en.json', plugin), 'utf8'))
-  const qml = ['Capture.qml', 'NotesView.qml'].map(name => readFileSync(new URL(name, plugin), 'utf8')).join('')
+  const qml = ['Capture.qml', 'NotesView.qml', 'KeysView.qml', 'BarWidget.qml'].map(name => readFileSync(new URL(name, plugin), 'utf8')).join('')
   const keys = [...qml.matchAll(/(?:strings|translations)\.t\("([^"]+)"\)/g)].map(match => match[1])
   assert.ok(keys.length > 4)
   for (const key of [...keys, ...TYPES.map(type => 'type.' + type)]) assert.ok(key in strings, key)
 })
 
 test('every Text in the overlay shows plain text', () => {
-  const qml = ['Capture.qml', 'NotesView.qml'].map(name => readFileSync(new URL(name, plugin), 'utf8')).join('')
+  const qml = ['Capture.qml', 'NotesView.qml', 'KeysView.qml', 'BarWidget.qml'].map(name => readFileSync(new URL(name, plugin), 'utf8')).join('')
   const count = pattern => (qml.match(pattern) ?? []).length
   assert.equal(count(/\bText \{/g), count(/textFormat: Text\.PlainText/g))
   assert.equal(count(/\bTextArea \{/g), count(/textFormat: TextEdit\.PlainText/g))
+})
+
+test('the key setup shows what is bound and suggests free keys for the rest', () => {
+  const bind = (modmask, key, description) => ({ modmask, key, keycode: 0, description })
+  const parse = (...binds) => model.parseBinds(0, JSON.stringify(binds))
+  const id = 'io.github.j3ffjessie.recall'
+  const [capture, notes] = readFileSync(new URL('README.md', plugin), 'utf8').match(/^o\.bind\(.*$/gm)
+  assert.equal(model.bindLines([], id), `${capture}\n${notes}`, 'the same lines as in the README')
+
+  const both = parse(bind(64, 'n', 'Recall capture'), bind(72, 'N', 'Recall notes'))
+  assert.deepEqual(model.boundKeys(both), { capture: 'SUPER + N', notes: 'SUPER + ALT + N' })
+  assert.equal(model.bindLines(both, id), '')
+
+  const moved = parse(bind(69, 'F12', 'Recall capture'), bind(72, 'N', 'Mine'))
+  assert.deepEqual(model.boundKeys(moved), { capture: 'SUPER + CTRL + SHIFT + F12', notes: '' })
+  assert.equal(model.bindLines(moved, id), notes.replace('SUPER + ALT + N', 'SUPER + CTRL + ALT + N'))
+
+  for (const [code, out] of [[1, '[]'], [0, ''], [0, 'null'], [0, '{}'], [0, '[null]']]) assert.equal(model.parseBinds(code, out), null)
 })
 
 test('spoken commands', () => {

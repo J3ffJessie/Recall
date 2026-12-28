@@ -22,8 +22,10 @@ Item {
   property string phase: "editing"
   property string errorText: ""
 
-  // "capture" is the form, and "notes" is the list.
+  // "capture" is the form, "notes" is the list, and "keys" is the key setup.
   property string view: "capture"
+  // The view that the key setup goes back to.
+  property string keysFrom: "capture"
   // Set while the form holds a saved note. The new note waits in newDraft.
   property string editingId: ""
   property var savedDraft: null
@@ -61,18 +63,19 @@ Item {
 
   // ---- called by the shell
 
-  // The payload is "notes" for the list, "resume" for whatever was open, and
-  // anything else for a new note. Never resets a draft or a save in progress.
+  // The payload is "notes" for the list, "keys" for the key setup, "resume" for
+  // whatever was open, and anything else for a new note. Never resets a draft or a save in progress.
   function open(payload) {
     root.opened = true
     root.heardText = ""
     if (!root.busy && payload === "notes") root.showNotes()
+    else if (!root.busy && payload === "keys") root.showKeys()
     else if (!root.busy && payload !== "resume") root.showCapture()
     root.focusView()
   }
 
   function focusView() {
-    Qt.callLater(function() { (root.view === "notes" ? notes.filterInput : textInput).forceActiveFocus() })
+    Qt.callLater(function() { (root.view === "keys" ? keys : root.view === "notes" ? notes.filterInput : textInput).forceActiveFocus() })
   }
 
   function close() {
@@ -156,6 +159,24 @@ Item {
     root.focusView()
   }
 
+  function showKeys() {
+    if (root.busy) return
+    if (root.view !== "keys") root.keysFrom = root.view
+    root.endBurst()
+    root.errorText = ""
+    root.heardText = ""
+    root.view = "keys"
+    keys.refresh()
+    root.focusView()
+  }
+
+  // Unlike showCapture and showNotes, leaves the draft and the list as they were.
+  function leaveKeys() {
+    if (root.view !== "keys") return
+    root.view = root.keysFrom
+    root.focusView()
+  }
+
   // ---- voice
 
   // `recall voice` hands over what was said while the overlay is open.
@@ -165,6 +186,7 @@ Item {
       root.queue.push(String(text))
       return "ok"
     }
+    root.leaveKeys()
     root.settleBurst()
     root.applyPhrase(text)
     return "ok"
@@ -365,6 +387,8 @@ Item {
       else root.advance("dismiss", null)
     } else if (control && event.key === Qt.Key_L) {
       root.showNotes()
+    } else if (control && event.key === Qt.Key_K) {
+      root.showKeys()
     } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
       root.moveFocus(field, event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)
     } else if (control && event.key >= Qt.Key_1 && event.key < Qt.Key_1 + Model.TYPES.length) {
@@ -420,11 +444,20 @@ Item {
       notes.move(event.key === Qt.Key_PageUp ? -5 : 5)
     } else if (control && event.key === Qt.Key_N) {
       root.showCapture()
+    } else if (control && event.key === Qt.Key_K) {
+      root.showKeys()
     } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !notes.filterInput.inputMethodComposing) {
       if (!asked && !root.settleBurst()) notes.choose()
     } else {
       event.accepted = root.handleTextKey(notes.filterInput, event)
     }
+  }
+
+  function handleKeysKey(event) {
+    event.accepted = true
+    if (event.key === Qt.Key_Escape) root.leaveKeys()
+    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) keys.launch()
+    else event.accepted = false
   }
 
   // ---- the bottom line
@@ -433,6 +466,7 @@ Item {
 
   function bottomLine() {
     if (root.busy) return strings.t("saving")
+    if (root.view === "keys") return keys.lines ? strings.t("keys.hint.unset") : strings.t("keys.hint")
     if (root.view === "notes") {
       if (notes.deleting) return strings.t("notes.confirm").arg(Model.title(notes.deleting.text).slice(0, 60))
       return notes.errorText || root.heardText || strings.t("notes.hint") + "\n" + strings.t("notes.voice.hint")
@@ -536,8 +570,21 @@ Item {
           filterInput.Keys.onPressed: function(event) { root.handleNotesKey(event) }
         }
 
+        KeysView {
+          id: keys
+          visible: root.view === "keys"
+          width: parent.width
+          pluginId: root.pluginId
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+          translations: strings
+          // The editor opens behind the overlay.
+          onLaunched: root.hide()
+          Keys.onPressed: function(event) { root.handleKeysKey(event) }
+        }
+
         Text {
-          visible: root.editingId !== ""
+          visible: root.editingId !== "" && root.view === "capture"
           textFormat: Text.PlainText
           text: strings.t("edit.title")
           color: root.foreground
@@ -676,6 +723,16 @@ Item {
             foreground: root.foreground
             onToggled: root.shareable = !root.shareable
           }
+        }
+
+        Button {
+          visible: root.view !== "keys"
+          bordered: true
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+          fontSize: Style.font.bodySmall
+          text: strings.t("keys.button")
+          onClicked: root.showKeys()
         }
 
         Text {
