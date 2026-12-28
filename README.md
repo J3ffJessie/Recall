@@ -2,6 +2,8 @@
 
 Capture work fixes, study notes, links and follow-ups from anywhere on the desktop, and find them again later.
 
+![The Recall capture form](preview.png)
+
 ## Install
 
 ```
@@ -17,8 +19,6 @@ omarchy plugin remove io.github.j3ffjessie.recall
 ```
 
 Your notes are kept in `~/.local/share/recall/`. If you installed with `./install.sh`, run `./uninstall.sh` instead.
-
-![The Recall capture form](preview.png)
 
 ## Description
 
