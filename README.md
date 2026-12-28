@@ -1,6 +1,22 @@
-# recall
+# Recall Notes
 
 Capture work fixes, study notes, links and follow-ups from anywhere on the desktop, and find them again later.
+
+## Install
+
+```
+omarchy plugin add https://github.com/J3ffJessie/Recall.git --enable
+```
+
+Needs Node 24 or later with built-in SQLite (Omarchy's own `nodejs` package works). This adds no keys: see [Installation details](#installation-details) for those, the `recall` command, and the other way to install.
+
+## Remove
+
+```
+omarchy plugin remove io.github.j3ffjessie.recall
+```
+
+Your notes are kept in `~/.local/share/recall/`. If you installed with `./install.sh`, run `./uninstall.sh` instead.
 
 ![The Recall capture form](preview.png)
 
@@ -141,7 +157,7 @@ echo "from a script" | recall add - --type til --tag shell
 
 Search matches parts of words in the text, tags and source, and every word must match.
 
-## Install
+## Installation details
 
 Recall can be installed in two ways. Use one or the other, not both.
 
