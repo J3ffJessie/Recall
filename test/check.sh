@@ -13,10 +13,10 @@ if (( ${#tests[@]} )); then
   report=$("$node" --test --test-reporter=spec "${tests[@]}" 2>&1) || { echo "$report"; status=1; }
 fi
 
-if [[ -f plugin/manifest.json ]]; then
-  omarchy-plugin-validate plugin || status=1
+if [[ -f manifest.json ]]; then
+  omarchy-plugin-validate . || status=1
   # Omarchy's own overlays lint clean, so any warning here is ours.
-  qml=$(qmllint -I "${OMARCHY_PATH:-/usr/share/omarchy}/shell" plugin/*.qml 2>&1) || status=1
+  qml=$(qmllint -I "${OMARCHY_PATH:-/usr/share/omarchy}/shell" ./*.qml 2>&1) || status=1
   [[ -z $qml ]] || { echo "$qml"; status=1; }
 fi
 

@@ -26,7 +26,7 @@
   "saving": "Saving…",
   "error.EMPTY": "Type something to save first.",
   "error.TIMEOUT": "Saving took too long. Your text is still here. Press Enter to try again.",
-  "error.START": "The recall command could not start. Run recall's install.sh again.",
+  "error.START": "The recall command could not start. Reinstall recall, then try again.",
   "error.REPLY": "The recall command failed. Your text is still here.",
   "error.DB_BUSY": "The database is busy. Press Enter to try again."
 }

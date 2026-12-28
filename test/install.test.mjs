@@ -1,7 +1,7 @@
 // The install scripts in a throwaway home, with stand-ins for the shell and Hyprland.
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { run, tempDir } from './helpers.mjs'
 
@@ -41,7 +41,7 @@ function home(bindings = ORIGINAL) {
   writeFileSync(join(dir, '.config/omarchy/shell.json'), '{}')
   const source = join(dir, 'source')
   mkdirSync(source)
-  for (const name of ['install.sh', 'uninstall.sh', 'bin', 'helper', 'plugin']) cpSync(join(repo, name), join(source, name), { recursive: true })
+  for (const name of ['install.sh', 'uninstall.sh', 'bin', 'helper', 'Capture.qml', 'NotesView.qml', 'CaptureModel.js', 'i18n', 'manifest.json']) cpSync(join(repo, name), join(source, name), { recursive: true })
   const script = (name, args = [], env = {}) => {
     writeFileSync(join(dir, 'moves'), '0')
     return run(join(source, name), args, { env: { HOME: dir, XDG_DATA_HOME: '', RECALL_DB: '', RECALL_TEST_SKIP_LINT: '1', PATH: `${dir}/stubs:${process.env.PATH}`, ...env } })
@@ -140,6 +140,28 @@ describe('install', { concurrency: 4 }, () => {
       await script('uninstall.sh')
       assert.deepEqual(snapshot(), before)
     }
+  })
+
+  test('a clone made by omarchy plugin add is refused and left alone', async () => {
+    const { dir, script, snapshot } = home()
+    mkdirSync(join(dir, '.config/omarchy/plugins/jeff.recall/.git'), { recursive: true })
+    writeFileSync(join(dir, '.config/omarchy/plugins/jeff.recall/Capture.qml'), 'clone')
+    const before = snapshot()
+    const result = await script('install.sh')
+    assert.notEqual(result.code, 0)
+    assert.match(result.err, /omarchy plugin remove jeff\.recall/)
+    await script('uninstall.sh')
+    assert.deepEqual(snapshot(), before)
+  })
+
+  test('the command runs from a clone, directly and through a link', async () => {
+    const { dir, source } = home()
+    const env = { HOME: dir, XDG_DATA_HOME: '', RECALL_DB: '' }
+    const link = join(dir, 'linked')
+    symlinkSync(join(source, 'bin/recall'), link)
+    assert.equal((await run(join(source, 'bin/recall'), ['add', 'from a clone'], { env })).code, 0)
+    assert.match((await run(link, ['list'], { env })).out, /from a clone/)
+    assert.ok(statSync(join(dir, '.local/share/recall/recall.db')).isFile())
   })
 
   test('declining --purge removes nothing', async () => {

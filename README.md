@@ -2,6 +2,8 @@
 
 Capture work fixes, study notes, links and follow-ups from anywhere on the desktop, and find them again later.
 
+![The Recall capture form](preview.png)
+
 ## Description
 
 Recall is a personal notebook for the small things worth keeping: the fix that took an hour to find, something you just learned, a page to read, a task to come back to. Press a key, or say "open recall", and a form opens over whatever you are doing. Type or dictate the note, press Enter, and it closes again.
@@ -141,13 +143,46 @@ Search matches parts of words in the text, tags and source, and every word must 
 
 ## Install
 
+Recall can be installed in two ways. Use one or the other, not both.
+
+### As an Omarchy plugin
+
+```
+omarchy plugin add https://github.com/J3ffJessie/Recall.git --enable
+```
+
+This installs the overlay with its helper inside `~/.config/omarchy/plugins/jeff.recall/`, and changes nothing else. Add the keys yourself in `~/.config/hypr/bindings.lua`:
+
+```lua
+o.bind("SUPER + N", "Recall capture", "omarchy-shell shell toggle jeff.recall")
+o.bind("SUPER + ALT + N", "Recall notes", "omarchy-shell shell toggle jeff.recall notes")
+```
+
+For the `recall` command and voice, link the command:
+
+```
+ln -s ~/.config/omarchy/plugins/jeff.recall/bin/recall ~/.local/bin/recall
+```
+
+Update it with `omarchy plugin update jeff.recall`. The shell can keep running the old overlay from its cache: if so, run `omarchy restart shell`.
+
+To remove it, run `omarchy plugin remove jeff.recall`, then delete the keys and the link. Your entries stay in `~/.local/share/recall/`.
+
+### With the installer
+
+The installer also adds the command and the keys, and puts the previous version back if a new one does not load. Run it from a clone of this repository:
+
 ```
 ./install.sh            # install or upgrade
 ./uninstall.sh          # remove, and keep your entries
 ./uninstall.sh --purge  # also delete your entries, after asking
 ```
 
-Built and tested on Omarchy 4.6.3. Needs a running Omarchy shell, and Node 24 or later with built-in SQLite (Omarchy's own `nodejs` package works). There are no npm packages to install.
+### Requirements
+
+Built and tested on Omarchy 4.6.3 (Qt 6.12). Needs a running Omarchy shell, and Node 24 or later with built-in SQLite (Omarchy's own `nodejs` package works). There are no npm packages to install.
+
+The installer puts things here:
 
 | Installed | Where |
 |---|---|
@@ -183,7 +218,7 @@ Simulated key presses cannot test these:
 
 | Path | Holds |
 |---|---|
-| `plugin/` | the overlay: `Capture.qml` (form, voice, saving), `NotesView.qml` (saved notes), `CaptureModel.js` (logic without QML), `i18n/` (its text) |
+| the root | the overlay, where Omarchy looks for it: `manifest.json`, `Capture.qml` (form, voice, saving), `NotesView.qml` (saved notes), `CaptureModel.js` (logic without QML), `i18n/` (its text) |
 | `helper/` | the command: `cli.mjs`, `store.mjs` (database), `markdown.mjs` (export and edit format), `migrations/` |
 | `bin/recall` | the launcher that `install.sh` fills in |
 | `test/` | unit, command, installer and live tests |
@@ -201,3 +236,7 @@ The overlay reads and changes notes only through the command: `recall add --json
 - The shell caches QML by path, so `install.sh` puts each build in its own folder.
 - Never start a second Quickshell to test.
 - If the overlay ever holds the keyboard, switch to a TTY and run `omarchy-shell shell hide jeff.recall`, or `omarchy plugin disable jeff.recall`.
+
+## License
+
+[MIT](LICENSE)

@@ -74,7 +74,7 @@ shot error
 stub 'echo garbage'; press -k Return; wait_for phase editing 70
 check "garbage shows an error" "$(status opened) $(status error)" "true The recall command failed. Your text is still here."
 rm "$bin"; press -k Return; wait_for phase editing 70
-check "a missing command shows an error" "$(status opened) $(status error)" "true The recall command could not start. Run recall's install.sh again."
+check "a missing command shows an error" "$(status opened) $(status error)" "true The recall command could not start. Reinstall recall, then try again."
 
 # Saves, then never exits and ignores SIGTERM. Closed by the shell mid-save.
 stub "\"$real\" \"\$@\"; trap '' TERM; while :; do sleep 1; done"

@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { TYPES, normalizeTags } from '../helper/store.mjs'
 import { sandbox } from './helpers.mjs'
 
-const model = createRequire(import.meta.url)('../plugin/CaptureModel.js')
-const plugin = new URL('../plugin/', import.meta.url)
+const model = createRequire(import.meta.url)('../CaptureModel.js')
+const plugin = new URL('../', import.meta.url)
 
 test('the plugin and helper agree on types and tags', () => {
   assert.deepEqual(model.TYPES, TYPES)

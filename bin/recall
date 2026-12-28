@@ -1,9 +1,14 @@
 #!/bin/sh
 # Installed by recall's install.sh, which fills in the name below.
 name=@NAME@
+lib=$HOME/.local/lib/$name
+# Not filled in: this is a clone of the repository, with the helper beside it.
+case $name in
+  @*) name=recall lib=$(dirname "$(realpath "$0")")/../helper ;;
+esac
 # A version manager's node shim can take seconds to start, so prefer the system one.
 node=/usr/bin/node
 [ -x "$node" ] || node=node
 export RECALL_DB="${RECALL_DB:-${XDG_DATA_HOME:-$HOME/.local/share}/$name/recall.db}"
 export RECALL_PLUGIN="jeff.$name"
-exec "$node" "$HOME/.local/lib/$name/cli.mjs" "$@"
+exec "$node" "$lib/cli.mjs" "$@"

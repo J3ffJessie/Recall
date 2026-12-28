@@ -17,8 +17,8 @@ nothing_left() {
 no_leftovers() { ! compgen -G "$HOME/.local/*/recall-dev.*" >/dev/null && ! compgen -G "$HOME/.config/omarchy/plugins/.$id*" >/dev/null; }
 
 pid=$(pgrep -x quickshell)
-cp -r install.sh uninstall.sh bin helper plugin "$work"
-echo 'import QtQuick; Item { NoSuchType {} }' >"$work/plugin/Capture.qml"
+cp -r install.sh uninstall.sh bin helper ./*.qml ./*.js i18n manifest.json "$work"
+echo 'import QtQuick; Item { NoSuchType {} }' >"$work/Capture.qml"
 
 ./uninstall.sh --dev >/dev/null
 check "uninstall --dev leaves nothing" nothing_left

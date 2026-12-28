@@ -37,8 +37,14 @@ Item {
   property bool shareable: false
 
   readonly property string pluginId: manifest ? String(manifest.id) : ""
-  // jeff.recall runs "recall", and jeff.recall-dev runs "recall-dev".
-  readonly property string launcher: Quickshell.env("HOME") + "/.local/bin/" + pluginId.split(".").pop()
+  readonly property string folder: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "").replace(/\/$/, ""))
+  // `omarchy plugin add` clones the whole repository into a folder named after
+  // the plugin, so the command is beside this file. install.sh puts the overlay
+  // in a build folder instead, and the command in ~/.local/bin: jeff.recall
+  // runs "recall", and jeff.recall-dev runs "recall-dev".
+  readonly property string launcher: folder.split("/").pop() === pluginId
+    ? folder + "/bin/recall"
+    : Quickshell.env("HOME") + "/.local/bin/" + pluginId.split(".").pop()
   readonly property bool busy: phase !== "editing"
   readonly property var fields: [textInput, tagsInput, sourceInput, shareableInput]
   readonly property var textFields: [textInput, tagsInput, sourceInput, notes.filterInput]
@@ -78,7 +84,7 @@ Item {
   // is the folder this file was loaded from, because the shell can keep running
   // cached code after the manifest on disk has changed.
   function status(argument) {
-    return JSON.stringify({ build: Qt.resolvedUrl(".").toString().split("/").slice(-2)[0], opened: root.opened, phase: root.phase, error: root.errorText,
+    return JSON.stringify({ build: root.folder.split("/").pop(), opened: root.opened, phase: root.phase, error: root.errorText,
       view: root.view, editing: root.editingId, shown: notes.shown.length })
   }
 

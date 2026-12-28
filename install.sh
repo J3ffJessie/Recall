@@ -61,6 +61,9 @@ fi
 if [[ -e $lib ]] && ! grep -qs "^// The recall command" "$lib/cli.mjs"; then
   fail "$lib belongs to something else."
 fi
+if [[ -e $target/.git ]]; then
+  fail "recall was added with omarchy plugin add. Remove that first: omarchy plugin remove $id"
+fi
 if [[ -e $target ]] && ! compgen -G "$target/*/CaptureModel.js" >/dev/null; then
   fail "$target belongs to something else."
 fi
@@ -76,10 +79,10 @@ fi
 
 # ---- 2. Check the source
 
-omarchy-plugin-validate plugin
+omarchy-plugin-validate .
 # RECALL_TEST_SKIP_LINT lets the rollback test install QML that cannot load.
 if [[ -z ${RECALL_TEST_SKIP_LINT:-} ]]; then
-  lint=$(qmllint -I "$OMARCHY_PATH/shell" plugin/*.qml 2>&1) && [[ -z $lint ]] || fail "The overlay has errors:"$'\n'"$lint"
+  lint=$(qmllint -I "$OMARCHY_PATH/shell" ./*.qml 2>&1) && [[ -z $lint ]] || fail "The overlay has errors:"$'\n'"$lint"
 fi
 
 # ---- Undo, for any failure from here on
@@ -145,11 +148,11 @@ RECALL_DB=$check_db "$node" "$lib.new/cli.mjs" list | grep -q "install check"
 # The shell caches QML by path, so each build gets a folder of its own. In the
 # same folder, an upgrade would go on running the old code.
 mkdir "$staging"
-cp -r plugin "$staging/$build"
-rm "$staging/$build/manifest.json"
+mkdir "$staging/$build"
+cp -r ./*.qml ./*.js i18n "$staging/$build"
 jq --arg id "$id" --arg name "${name^}" --arg build "$build" \
   '.id = $id | .name = $name | .entryPoints.overlay = $build + "/" + .entryPoints.overlay' \
-  plugin/manifest.json >"$staging/manifest.json"
+  manifest.json >"$staging/manifest.json"
 omarchy-plugin-validate "$staging"
 
 # ---- 4. Back up the shell config if enabling will change it
