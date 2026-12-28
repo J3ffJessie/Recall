@@ -13,7 +13,7 @@ case ${1:-} in
   *) echo "Usage: ./install.sh [--dev]" >&2; exit 2 ;;
 esac
 
-id=jeff.$name
+id=io.github.j3ffjessie.$name
 lib=$HOME/.local/lib/$name
 bin=$HOME/.local/bin/$name
 plugins=$HOME/.config/omarchy/plugins
@@ -150,7 +150,7 @@ RECALL_DB=$check_db "$node" "$lib.new/cli.mjs" list | grep -q "install check"
 mkdir "$staging"
 mkdir "$staging/$build"
 cp -r ./*.qml ./*.js i18n "$staging/$build"
-jq --arg id "$id" --arg name "${name^}" --arg build "$build" \
+jq --arg id "$id" --arg name "Recall Notes${name#recall}" --arg build "$build" \
   '.id = $id | .name = $name | .entryPoints.overlay = $build + "/" + .entryPoints.overlay' \
   manifest.json >"$staging/manifest.json"
 omarchy-plugin-validate "$staging"

@@ -40,8 +40,8 @@ Item {
   readonly property string folder: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "").replace(/\/$/, ""))
   // `omarchy plugin add` clones the whole repository into a folder named after
   // the plugin, so the command is beside this file. install.sh puts the overlay
-  // in a build folder instead, and the command in ~/.local/bin: jeff.recall
-  // runs "recall", and jeff.recall-dev runs "recall-dev".
+  // in a build folder instead, and the command in ~/.local/bin: io.github.j3ffjessie.recall
+  // runs "recall", and io.github.j3ffjessie.recall-dev runs "recall-dev".
   readonly property string launcher: folder.split("/").pop() === pluginId
     ? folder + "/bin/recall"
     : Quickshell.env("HOME") + "/.local/bin/" + pluginId.split(".").pop()

@@ -231,7 +231,7 @@ function shell(...args) {
 async function voice({ positionals }) {
   if (positionals.length) throw usage('voice reads the phrase from standard input.')
   const text = await readStdin()
-  const plugin = process.env.RECALL_PLUGIN || 'jeff.recall'
+  const plugin = process.env.RECALL_PLUGIN || 'io.github.j3ffjessie.recall'
   const plain = text.toLowerCase().replace(/[.,!?;:]+/g, ' ').replace(/\s+/g, ' ').trim()
   if (NOTES_PHRASE.test(plain) && shell('summon', plugin, 'notes') === 'ok') return
   const open = OPEN_PHRASE.exec(plain)

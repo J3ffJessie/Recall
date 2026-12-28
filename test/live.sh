@@ -4,7 +4,7 @@
 #   test/live.sh [folder for screenshots]
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
-id=jeff.recall-dev
+id=io.github.j3ffjessie.recall-dev
 bin=$HOME/.local/bin/recall-dev
 shots=${1:-}
 # The launcher honors this, and the test deletes every entry it finds.

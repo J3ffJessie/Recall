@@ -10,5 +10,5 @@ esac
 node=/usr/bin/node
 [ -x "$node" ] || node=node
 export RECALL_DB="${RECALL_DB:-${XDG_DATA_HOME:-$HOME/.local/share}/$name/recall.db}"
-export RECALL_PLUGIN="jeff.$name"
+export RECALL_PLUGIN="io.github.j3ffjessie.$name"
 exec "$node" "$lib/cli.mjs" "$@"

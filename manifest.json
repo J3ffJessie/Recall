@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "id": "jeff.recall",
-  "name": "Recall",
+  "id": "io.github.j3ffjessie.recall",
+  "name": "Recall Notes",
   "version": "0.1.0",
   "author": "Jeff Jessie",
   "license": "MIT",

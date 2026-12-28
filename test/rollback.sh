@@ -3,7 +3,7 @@
 # first install and on an upgrade. Reloads the shell's plugins several times.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
-id=jeff.recall-dev
+id=io.github.j3ffjessie.recall-dev
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0

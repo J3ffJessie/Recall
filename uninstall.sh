@@ -13,7 +13,7 @@ for argument in "$@"; do
   esac
 done
 
-id=jeff.$name
+id=io.github.j3ffjessie.$name
 lib=$HOME/.local/lib/$name
 bin=$HOME/.local/bin/$name
 plugins=$HOME/.config/omarchy/plugins

@@ -151,22 +151,22 @@ Recall can be installed in two ways. Use one or the other, not both.
 omarchy plugin add https://github.com/J3ffJessie/Recall.git --enable
 ```
 
-This installs the overlay with its helper inside `~/.config/omarchy/plugins/jeff.recall/`, and changes nothing else. Add the keys yourself in `~/.config/hypr/bindings.lua`:
+This installs the overlay with its helper inside `~/.config/omarchy/plugins/io.github.j3ffjessie.recall/`, and changes nothing else. Add the keys yourself in `~/.config/hypr/bindings.lua`:
 
 ```lua
-o.bind("SUPER + N", "Recall capture", "omarchy-shell shell toggle jeff.recall")
-o.bind("SUPER + ALT + N", "Recall notes", "omarchy-shell shell toggle jeff.recall notes")
+o.bind("SUPER + N", "Recall capture", "omarchy-shell shell toggle io.github.j3ffjessie.recall")
+o.bind("SUPER + ALT + N", "Recall notes", "omarchy-shell shell toggle io.github.j3ffjessie.recall notes")
 ```
 
 For the `recall` command and voice, link the command:
 
 ```
-ln -s ~/.config/omarchy/plugins/jeff.recall/bin/recall ~/.local/bin/recall
+ln -s ~/.config/omarchy/plugins/io.github.j3ffjessie.recall/bin/recall ~/.local/bin/recall
 ```
 
-Update it with `omarchy plugin update jeff.recall`. The shell can keep running the old overlay from its cache: if so, run `omarchy restart shell`.
+Update it with `omarchy plugin update io.github.j3ffjessie.recall`. The shell can keep running the old overlay from its cache: if so, run `omarchy restart shell`.
 
-To remove it, run `omarchy plugin remove jeff.recall`, then delete the keys and the link. Your entries stay in `~/.local/share/recall/`.
+To remove it, run `omarchy plugin remove io.github.j3ffjessie.recall`, then delete the keys and the link. Your entries stay in `~/.local/share/recall/`.
 
 ### With the installer
 
@@ -188,7 +188,7 @@ The installer puts things here:
 |---|---|
 | The command | `~/.local/bin/recall` |
 | Its helper | `~/.local/lib/recall/` |
-| The overlay | `~/.config/omarchy/plugins/jeff.recall/` |
+| The overlay | `~/.config/omarchy/plugins/io.github.j3ffjessie.recall/` |
 | SUPER+N and SUPER+ALT+N | a marked block in `~/.config/hypr/bindings.lua`, which is backed up first |
 
 If something else already uses either key, the installer stops before changing anything.
@@ -225,7 +225,7 @@ Simulated key presses cannot test these:
 
 ```
 npm test                  # all tests that need no running shell (runs test/check.sh)
-./install.sh --dev        # a separate copy: jeff.recall-dev, recall-dev, its own database, no key
+./install.sh --dev        # a separate copy: io.github.j3ffjessie.recall-dev, recall-dev, its own database, no key
 test/rollback.sh          # broken builds are rolled back (dev copy, reloads plugins)
 test/live.sh              # the overlay with real key presses (hands off for a minute, needs wtype)
 ./uninstall.sh --dev
@@ -235,7 +235,7 @@ The overlay reads and changes notes only through the command: `recall add --json
 
 - The shell caches QML by path, so `install.sh` puts each build in its own folder.
 - Never start a second Quickshell to test.
-- If the overlay ever holds the keyboard, switch to a TTY and run `omarchy-shell shell hide jeff.recall`, or `omarchy plugin disable jeff.recall`.
+- If the overlay ever holds the keyboard, switch to a TTY and run `omarchy-shell shell hide io.github.j3ffjessie.recall`, or `omarchy plugin disable io.github.j3ffjessie.recall`.
 
 ## License
 

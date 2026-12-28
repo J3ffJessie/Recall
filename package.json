@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Capture, keep and share what I learn. An Omarchy shell plugin with a local helper.",
+  "description": "Recall is a personal notebook for the small things worth keeping: the fix that took an hour to find, something you just learned, a page to read, a task to come back to. Press a key, or say \"open recall\".",
   "engines": { "node": ">=24" },
   "scripts": { "test": "bash test/check.sh" }
 }

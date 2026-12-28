@@ -10,17 +10,17 @@ const ORIGINAL = '-- mine\no.bind("SUPER + X", nil, "x")\n'
 
 const STUBS = {
   // Reports the build that is on disk, as the real overlay reports its own.
-  'omarchy-shell': `plugin=$HOME/.config/omarchy/plugins/jeff.recall/manifest.json
+  'omarchy-shell': `plugin=$HOME/.config/omarchy/plugins/io.github.j3ffjessie.recall/manifest.json
 case $2 in
   ping) echo ok ;;
-  listPlugins) [ -f "$plugin" ] && echo '[{"id":"jeff.recall","enabled":true}]' || echo '[]' ;;
+  listPlugins) [ -f "$plugin" ] && echo '[{"id":"io.github.j3ffjessie.recall","enabled":true}]' || echo '[]' ;;
   call) [ -f "$plugin" ] && [ -z "$BROKEN" ] && jq -c '{build: (.entryPoints.overlay | split("/")[0])}' "$plugin" || echo unknown ;;
 esac`,
   'omarchy-plugin-enable': ':',
   'omarchy-plugin-disable': ':',
   'omarchy-plugin-remove': 'rm -r "$HOME/.config/omarchy/plugins/$1"',
   hyprctl: `case $1 in
-  binds) grep -q '>>> jeff.recall' "$HOME/.config/hypr/bindings.lua" && [ -z "$NO_KEY" ] && echo '[{"modmask":64,"key":"N","description":"Recall capture"},{"modmask":72,"key":"N","description":"Recall notes"}]' || echo "\${TAKEN:-[]}" ;;
+  binds) grep -q '>>> io.github.j3ffjessie.recall' "$HOME/.config/hypr/bindings.lua" && [ -z "$NO_KEY" ] && echo '[{"modmask":64,"key":"N","description":"Recall capture"},{"modmask":72,"key":"N","description":"Recall notes"}]' || echo "\${TAKEN:-[]}" ;;
 esac`,
   // Fails on one chosen call, to stop an install halfway.
   mv: `n=$(($(cat "$HOME/moves" 2>/dev/null || echo 0) + 1)); echo $n >"$HOME/moves"
@@ -131,7 +131,7 @@ describe('install', { concurrency: 4 }, () => {
   })
 
   test("another program's files are never replaced or removed", async () => {
-    for (const path of ['.local/bin/recall', '.local/lib/recall/cli.mjs', '.config/omarchy/plugins/jeff.recall/Other.qml']) {
+    for (const path of ['.local/bin/recall', '.local/lib/recall/cli.mjs', '.config/omarchy/plugins/io.github.j3ffjessie.recall/Other.qml']) {
       const { dir, script, snapshot } = home()
       mkdirSync(join(dir, path, '..'), { recursive: true })
       writeFileSync(join(dir, path), 'something else')
@@ -144,12 +144,12 @@ describe('install', { concurrency: 4 }, () => {
 
   test('a clone made by omarchy plugin add is refused and left alone', async () => {
     const { dir, script, snapshot } = home()
-    mkdirSync(join(dir, '.config/omarchy/plugins/jeff.recall/.git'), { recursive: true })
-    writeFileSync(join(dir, '.config/omarchy/plugins/jeff.recall/Capture.qml'), 'clone')
+    mkdirSync(join(dir, '.config/omarchy/plugins/io.github.j3ffjessie.recall/.git'), { recursive: true })
+    writeFileSync(join(dir, '.config/omarchy/plugins/io.github.j3ffjessie.recall/Capture.qml'), 'clone')
     const before = snapshot()
     const result = await script('install.sh')
     assert.notEqual(result.code, 0)
-    assert.match(result.err, /omarchy plugin remove jeff\.recall/)
+    assert.match(result.err, /omarchy plugin remove io\.github\.j3ffjessie\.recall/)
     await script('uninstall.sh')
     assert.deepEqual(snapshot(), before)
   })
