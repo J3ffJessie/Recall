@@ -1,0 +1,9 @@
+#!/bin/sh
+# Installed by recall's install.sh, which fills in the name below.
+name=@NAME@
+# A version manager's node shim can take seconds to start, so prefer the system one.
+node=/usr/bin/node
+[ -x "$node" ] || node=node
+export RECALL_DB="${RECALL_DB:-${XDG_DATA_HOME:-$HOME/.local/share}/$name/recall.db}"
+export RECALL_PLUGIN="jeff.$name"
+exec "$node" "$HOME/.local/lib/$name/cli.mjs" "$@"

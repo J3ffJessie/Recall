@@ -1,0 +1,151 @@
+# recall
+
+Capture work fixes, study notes, links and follow-ups from anywhere on the desktop, and find them again from the terminal. An Omarchy shell plugin with a small local helper. Everything stays on this machine, and nothing uses the network.
+
+## Capture
+
+Press **SUPER+N**.
+
+| Key | Action |
+|---|---|
+| Enter | save |
+| Shift+Enter | new line |
+| Tab, Shift+Tab | move between text, tags, source and shareable |
+| Space | turn shareable on or off, when it has focus |
+| Ctrl+1 to 4 | TIL, Fix, Read, Task |
+| Ctrl+L | show your saved notes |
+| Esc, a click outside, SUPER+N | close and keep the draft |
+
+If a save fails, the overlay stays open, or comes back, with your text.
+
+## Saved notes
+
+Press **SUPER+ALT+N**, or Ctrl+L in the form. The newest notes come first.
+
+| Key | Action |
+|---|---|
+| type | search text, tags, sources and types |
+| Up, Down, Page Up, Page Down | choose a note |
+| Enter, or a click | edit it: Enter saves, Esc goes back to the list |
+| Ctrl+D | delete it, after a second Ctrl+D |
+| Ctrl+N | start a new note |
+| Esc, a click outside, SUPER+ALT+N | close |
+
+Leaving an edit without saving keeps the changes in memory. The list marks that note, and opening it again brings them back. To drop them, undo them with Ctrl+Z before leaving. A new note you had started waits while you edit others.
+
+## Voice
+
+Say **"open recall"**, or "open recall fix" to pick the type too. While the overlay is open, what you dictate goes into the current box, and phrases that start with "recall" are commands:
+
+| Say | Does |
+|---|---|
+| "recall TIL", "recall fix", "recall read", "recall task" | picks the type |
+| "recall tags DNS and network" | adds tags |
+| "recall source example dot com slash docs" | sets the source, if it is a web address |
+| "recall text", "recall tags", "recall source" | moves to that box |
+| "recall shareable", "recall private" | turns shareable on or off |
+| "recall clear" | empties the current box |
+| "recall save", "recall close" | saves, or closes and keeps the draft |
+
+The bottom line shows the command it heard. A phrase that is not exactly a command is kept as text, so a misheard command shows up in the box. For a source that is not a web address, say "recall source", pause, then say it. Ctrl+Z undoes changes in the box that has the cursor. Words said while an entry is being saved start the next one.
+
+For saved notes, say **"open recall notes"**, or "recall notes" while the overlay is open. Then say what to search for, or:
+
+| Say | Does |
+|---|---|
+| "recall next", "recall previous" | moves through the list |
+| "recall open" | edits the chosen note |
+| "recall fix", "recall tags dns" | searches for that type or tag |
+| "recall clear" | empties the search box |
+| "recall new note" | starts a new note |
+
+Deleting always takes the keyboard.
+
+Commands work with any dictation tool that types or pastes into the overlay. Opening by voice needs the tool to run its text through `recall voice`, which prints whatever is not for recall. It runs on this machine only, but the dictation tool may not.
+
+**Voxtype**, in `~/.config/voxtype/config.toml`, then restart it:
+
+```toml
+[output.post_process]
+command = "$HOME/.local/bin/recall voice"
+timeout_ms = 5000
+fallback_on_empty = false
+```
+
+**Hex**, in `~/.config/hex/hex.config.ts`, with `run = promisify(execFile)`. Select it as the first step in Hex's Output pane and approve it there. Hex asks again after every edit of that file.
+
+```ts
+"recall": {
+  name: "Recall",
+  timeout: 5000,
+  transform: async (text) => {
+    try {
+      return (await run("/home/you/.local/bin/recall", ["voice"], { input: text, timeout: 4500 })).stdout
+    } catch {
+      return text
+    }
+  },
+},
+```
+
+Any step after it must accept empty text. `uninstall.sh` leaves these hooks alone: remove them yourself. Until you do, dictation still works, because both tools fall back to the original text.
+
+## Command
+
+```
+recall list --type fix --since 2026-12-01
+recall search 0x80070005
+recall export --tag dns --out dns.md
+recall edit 1a2b
+recall rm 1a2b
+echo "from a script" | recall add - --type til --tag shell
+```
+
+`recall help` lists every option. Search matches parts of words in the text, tags and source, and every word must match.
+
+## Install
+
+```
+./install.sh            # install or upgrade
+./uninstall.sh          # remove, and keep your entries
+./uninstall.sh --purge  # also delete your entries, after asking
+```
+
+Built and tested on Omarchy 4.6.3. Needs Node 24 or later with built-in SQLite (Omarchy's own `nodejs` package works).
+
+Installing reloads the shell's plugins, which closes open panels and loses unsaved drafts. If the new version does not load, the previous one is put back.
+
+## Your data
+
+Entries live in `~/.local/share/recall/recall.db`, a SQLite database that other programs can read. `RECALL_DB` points the command at another file. See `helper/migrations/` for the schema.
+
+- **Do not sync the database** with Dropbox or similar, which can corrupt it while in use. Sync a `recall export` instead.
+- **Drafts are only in memory.** Restarting the shell or changing any plugin loses an unsaved one.
+- **Pasted text is plain text.** The overlay turns non-breaking spaces into spaces and other line endings into newlines. `recall add -` keeps text exactly.
+- **`recall edit` needs an editor that waits** until you close the file. With one that returns at once, it reports "No changes" and your edit is lost.
+- **To remove a secret, use `recall rm`, not `recall edit`.** Your editor may keep its own history of the old text. Neither command can reach filesystem snapshots, backups or earlier exports.
+
+## Check by hand
+
+Simulated key presses cannot test these:
+
+- SUPER+N and SUPER+ALT+N on each monitor
+- "open recall" and a few commands through each dictation tool
+- Enter confirming a word in an input method, instead of saving
+- closing the overlay from a TTY, as described below
+
+## Develop
+
+```
+test/check.sh             # all tests that need no running shell
+./install.sh --dev        # a separate copy: jeff.recall-dev, recall-dev, its own database, no key
+test/rollback.sh          # broken builds are rolled back (dev copy, reloads plugins)
+test/live.sh              # the overlay with real key presses (hands off for a minute)
+./uninstall.sh --dev
+```
+
+The overlay (`plugin/`) only draws the form. It runs `recall add --json -` once per save and closes when the helper confirms. All SQL is in `helper/store.mjs`.
+
+- The shell caches QML by path, so `install.sh` puts each build in its own folder.
+- Never start a second Quickshell to test.
+- If the overlay ever holds the keyboard, switch to a TTY and run `omarchy-shell shell hide jeff.recall`, or `omarchy plugin disable jeff.recall`.

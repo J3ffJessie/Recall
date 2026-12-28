@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "jeff.recall",
+  "name": "Recall",
+  "version": "0.1.0",
+  "author": "jeff",
+  "description": "Capture what you learn: fixes, notes, links and follow-ups",
+  "kinds": ["overlay"],
+  "entryPoints": { "overlay": "Capture.qml" },
+  "keepLoaded": true
+}
