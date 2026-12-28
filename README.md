@@ -1,6 +1,29 @@
 # recall
 
-Capture work fixes, study notes, links and follow-ups from anywhere on the desktop, and find them again from the terminal. An Omarchy shell plugin with a small local helper. Everything stays on this machine, and nothing uses the network.
+Capture work fixes, study notes, links and follow-ups from anywhere on the desktop, and find them again later.
+
+## Description
+
+Recall is a personal notebook for the small things worth keeping: the fix that took an hour to find, something you just learned, a page to read, a task to come back to. Press a key, or say "open recall", and a form opens over whatever you are doing. Type or dictate the note, press Enter, and it closes again.
+
+It has two parts:
+
+- **An overlay** for the [Omarchy](https://omarchy.org) shell, to capture, search, edit and delete notes by keyboard, mouse or voice.
+- **The `recall` command**, to do the same from a terminal or a script, and to export notes as Markdown.
+
+Both use one SQLite database on this machine. There is no account and no sync, and recall itself never uses the network.
+
+Current version: 0.1.0, an early version for local use and testing.
+
+### What a note holds
+
+| Field | |
+|---|---|
+| Type | `til` (today I learned, the default), `fix`, `read` or `task` |
+| Text | required, up to 100,000 characters |
+| Tags | optional, stored in lowercase, separated by spaces or commas |
+| Source | optional, one line such as a link |
+| Shareable | off by default. It only marks the note, so you can filter by it: nothing is sent anywhere |
 
 ## Capture
 
@@ -101,7 +124,20 @@ recall rm 1a2b
 echo "from a script" | recall add - --type til --tag shell
 ```
 
-`recall help` lists every option. Search matches parts of words in the text, tags and source, and every word must match.
+| Command | Does |
+|---|---|
+| `recall add [text\|-]` | saves a note, with `--type`, `--tag`, `--source` and `--shareable`. `-` reads standard input |
+| `recall list` | lists notes, newest first |
+| `recall search <words...>` | lists the notes that match |
+| `recall export [id...]` | prints Markdown, oldest first, or writes it to `--out FILE`. `--force` replaces an existing file |
+| `recall edit <id>` | opens a note in `$VISUAL`, `$EDITOR` or `nvim` |
+| `recall rm <id>` | deletes a note after asking, or at once with `--yes` |
+| `recall voice` | the filter for dictation tools, described above |
+| `recall help` | shows the usage |
+
+`list`, `search` and `export` accept `--type`, `--tag`, `--since YYYY-MM-DD` and `--shareable`. `list` and `search` also accept `--json` and `--limit`, and show 50 notes unless you use either. An ID can be shortened to its first 4 or more characters.
+
+Search matches parts of words in the text, tags and source, and every word must match.
 
 ## Install
 
@@ -111,7 +147,16 @@ echo "from a script" | recall add - --type til --tag shell
 ./uninstall.sh --purge  # also delete your entries, after asking
 ```
 
-Built and tested on Omarchy 4.6.3. Needs Node 24 or later with built-in SQLite (Omarchy's own `nodejs` package works).
+Built and tested on Omarchy 4.6.3. Needs a running Omarchy shell, and Node 24 or later with built-in SQLite (Omarchy's own `nodejs` package works). There are no npm packages to install.
+
+| Installed | Where |
+|---|---|
+| The command | `~/.local/bin/recall` |
+| Its helper | `~/.local/lib/recall/` |
+| The overlay | `~/.config/omarchy/plugins/jeff.recall/` |
+| SUPER+N and SUPER+ALT+N | a marked block in `~/.config/hypr/bindings.lua`, which is backed up first |
+
+If something else already uses either key, the installer stops before changing anything.
 
 Installing reloads the shell's plugins, which closes open panels and loses unsaved drafts. If the new version does not load, the previous one is put back.
 
@@ -136,15 +181,22 @@ Simulated key presses cannot test these:
 
 ## Develop
 
+| Path | Holds |
+|---|---|
+| `plugin/` | the overlay: `Capture.qml` (form, voice, saving), `NotesView.qml` (saved notes), `CaptureModel.js` (logic without QML), `i18n/` (its text) |
+| `helper/` | the command: `cli.mjs`, `store.mjs` (database), `markdown.mjs` (export and edit format), `migrations/` |
+| `bin/recall` | the launcher that `install.sh` fills in |
+| `test/` | unit, command, installer and live tests |
+
 ```
-test/check.sh             # all tests that need no running shell
+npm test                  # all tests that need no running shell (runs test/check.sh)
 ./install.sh --dev        # a separate copy: jeff.recall-dev, recall-dev, its own database, no key
 test/rollback.sh          # broken builds are rolled back (dev copy, reloads plugins)
-test/live.sh              # the overlay with real key presses (hands off for a minute)
+test/live.sh              # the overlay with real key presses (hands off for a minute, needs wtype)
 ./uninstall.sh --dev
 ```
 
-The overlay (`plugin/`) only draws the form. It runs `recall add --json -` once per save and closes when the helper confirms. All SQL is in `helper/store.mjs`.
+The overlay reads and changes notes only through the command: `recall add --json -` to save, `recall list --json` to list and `recall rm` to delete. All SQL is in `helper/store.mjs`.
 
 - The shell caches QML by path, so `install.sh` puts each build in its own folder.
 - Never start a second Quickshell to test.
