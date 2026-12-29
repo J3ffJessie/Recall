@@ -62,11 +62,33 @@ function step(phase, event, reply) {
 
 // ---- notes view
 
-// The reply of `recall list --json`, or null when it failed.
+// The most the notes view reads. The command is asked to stay within it, and
+// the view stops one that does not.
+var MAX_LIST_BYTES = 8000000
+
+// Collects output in chunks up to a limit. Past it, everything is dropped and
+// add() returns false.
+function collector(limit) {
+  var chunks = []
+  var size = 0
+  return {
+    add: function(chunk) {
+      size += chunk.length
+      if (size > limit) chunks = []
+      else chunks.push(chunk)
+      return size <= limit
+    },
+    // The whole output, or "" when it was too long.
+    text: function() { return chunks.join("") }
+  }
+}
+
+// The reply of `recall list --json --max-bytes`: { notes, more }, or null when
+// it failed.
 function parseNotes(exitCode, output) {
   try {
-    var notes = JSON.parse(output)
-    return exitCode === 0 && Array.isArray(notes) ? notes : null
+    var reply = JSON.parse(output)
+    return exitCode === 0 && reply && Array.isArray(reply.notes) ? { notes: reply.notes, more: reply.more === true } : null
   } catch (e) {
     return null
   }
@@ -230,7 +252,7 @@ function bindLines(binds, pluginId) {
 if (typeof module !== "undefined") {
   module.exports = {
     TYPES: TYPES, newId: newId, parseTags: parseTags, message: message, parseReply: parseReply, step: step,
-    parseNotes: parseNotes, filterNotes: filterNotes, title: title, noteDraft: noteDraft,
+    MAX_LIST_BYTES: MAX_LIST_BYTES, collector: collector, parseNotes: parseNotes, filterNotes: filterNotes, title: title, noteDraft: noteDraft,
     spokenTags: spokenTags, spokenSource: spokenSource, parseVoice: parseVoice, insertion: insertion, isDictated: isDictated,
     parseBinds: parseBinds, boundKeys: boundKeys, bindLines: bindLines
   }

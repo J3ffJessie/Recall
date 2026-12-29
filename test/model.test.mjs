@@ -153,8 +153,20 @@ test('notes are filtered by every word in text, tags, source and type', () => {
 })
 
 test('a list reply is a list or nothing', () => {
-  assert.deepEqual(model.parseNotes(0, '[]'), [])
-  for (const [code, output] of [[1, '[]'], [0, ''], [0, '{}'], [0, 'null']]) assert.equal(model.parseNotes(code, output), null)
+  assert.deepEqual(model.parseNotes(0, '{"notes":[],"more":false}'), { notes: [], more: false })
+  assert.equal(model.parseNotes(0, '{"notes":[],"more":true}').more, true)
+  for (const [code, output] of [[1, '{"notes":[]}'], [0, ''], [0, '{}'], [0, '[]'], [0, 'null'], [0, '{"notes":[']]) assert.equal(model.parseNotes(code, output), null)
+})
+
+test('output past the limit is dropped, and stays dropped', () => {
+  const output = model.collector(5)
+  assert.equal(output.add('abc'), true)
+  assert.equal(output.add('de'), true)
+  assert.equal(output.text(), 'abcde')
+  assert.equal(output.add('f'), false)
+  assert.equal(output.text(), '')
+  assert.equal(output.add(''), false)
+  assert.equal(output.text(), '')
 })
 
 test('a note becomes a draft and back', () => {

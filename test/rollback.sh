@@ -12,9 +12,9 @@ build() { omarchy-shell shell call $id status '' | jq -r '.build // empty' 2>/de
 nothing_left() {
   [[ ! -e ~/.local/lib/recall-dev && ! -e ~/.local/bin/recall-dev ]] &&
     ! compgen -G "$HOME/.config/omarchy/plugins/$id" >/dev/null && ! compgen -G "$HOME/.config/omarchy/plugins/.$id*" >/dev/null &&
-    ! grep -q "\"$id\"" ~/.config/omarchy/shell.json
+    no_leftovers && ! grep -q "\"$id\"" ~/.config/omarchy/shell.json
 }
-no_leftovers() { ! compgen -G "$HOME/.local/*/recall-dev.*" >/dev/null && ! compgen -G "$HOME/.config/omarchy/plugins/.$id*" >/dev/null; }
+no_leftovers() { ! compgen -G "$HOME/.local/*/recall-dev.*" >/dev/null && ! compgen -G "$HOME/.local/*/.recall-dev.*" >/dev/null && ! compgen -G "$HOME/.config/omarchy/plugins/.$id*" >/dev/null; }
 
 pid=$(pgrep -x quickshell)
 cp -r install.sh uninstall.sh bin helper ./*.qml ./*.js i18n manifest.json "$work"

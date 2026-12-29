@@ -2,6 +2,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { Store } from '../helper/store.mjs'
 import { CLI, run, sandbox } from './helpers.mjs'
 import { parseEditFile, toEditFile } from '../helper/markdown.mjs'
 
@@ -54,7 +55,7 @@ test('listing removes terminal control characters', async () => {
 
 test('bad usage exits 2', async () => {
   const { recall } = sandbox()
-  for (const args of [['nope'], ['add'], ['list', 'word'], ['search'], ['list', '--since', '2026-02-31'], ['list', '--limit', '0'], ['list', '--type', 'x'], ['list', '--bogus'], ['rm'], ['export', '--force'], ['export', '--tag', '#'], ['export', '--tag', ''], ['export', '--type', ''], ['constructor']]) {
+  for (const args of [['nope'], ['add'], ['list', 'word'], ['search'], ['list', '--since', '2026-02-31'], ['list', '--limit', '0'], ['list', '--max-bytes', '900'], ['list', '--json', '--max-bytes', '0'], ['list', '--type', 'x'], ['list', '--bogus'], ['rm'], ['export', '--force'], ['export', '--tag', '#'], ['export', '--tag', ''], ['export', '--type', ''], ['constructor']]) {
     assert.equal((await recall(args)).code, 2, args.join(' '))
   }
   assert.equal((await recall([])).code, 0)
@@ -195,4 +196,41 @@ read -r answer <"${dir}/answers"; sed -i 1d "${dir}/answers"; [ "$answer" = fail
   assert.equal((await say('Open recall election news', 'closed'))[0], 'Open recall election news')
   assert.deepEqual(await say('', 'closed'), ['', ''])
 })
+})
+
+test('--max-bytes keeps the newest entries that fit, in ASCII', async () => {
+  const { recall } = sandbox()
+  const texts = ['oldest', 'é🧠\u2028"\\'.repeat(50), 'x'.repeat(300), 'newest']
+  for (const text of texts) await recall.save({ text })
+  const all = await recall.json('list')
+  const full = (await recall(['list', '--json', '--max-bytes', '100000'])).out
+  assert.match(full, /^[\x20-\x7e]*\n$/)
+  assert.deepEqual(JSON.parse(full), { notes: all, more: false })
+  // The exact size at which each entry starts to fit, and one byte less.
+  const sizes = JSON.parse(full).notes.map(note => JSON.stringify(note).replace(/[^\x20-\x7e]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')).length + 1)
+  let max = '{"notes":[],"more":false}\n'.length
+  await Promise.all(sizes.flatMap((size, index) => {
+    max += size
+    return [[max - 1, index], [max, index + 1]]
+  }).map(async ([limit, count]) => {
+    const { out, code } = await recall(['list', '--json', '--max-bytes', String(limit)])
+    assert.equal(code, 0)
+    assert.ok(Buffer.byteLength(out) <= limit, `${out.length} bytes, at most ${limit}`)
+    assert.deepEqual(JSON.parse(out), { notes: all.slice(0, count), more: count < all.length })
+  }))
+  const limited = JSON.parse((await recall(['list', '--json', '--limit', '2', '--max-bytes', '100000'])).out)
+  assert.deepEqual(limited, { notes: all.slice(0, 2), more: true })
+})
+
+test('--json prints every entry without holding them all in memory', async () => {
+  const { db, recall } = sandbox()
+  assert.equal((await recall(['list', '--json'])).out, '[]\n')
+  const store = new Store(db)
+  const texts = ['line\nbreak \u2028 "é🧠"', ...Array.from({ length: 300 }, (_, i) => `${i} ` + 'é'.repeat(99000))]
+  for (const text of texts) store.save({ text, tags: ['b', 'a'] })
+  const { entries } = store.query()
+  store.close()
+  const { code, out } = await recall(['list', '--json'], { env: { NODE_OPTIONS: '--max-old-space-size=24' } })
+  assert.equal(code, 0)
+  assert.ok(out === JSON.stringify(entries, null, 2) + '\n', 'the same bytes as printing the whole list at once')
 })

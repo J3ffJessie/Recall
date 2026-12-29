@@ -1,7 +1,9 @@
 // The install scripts in a throwaway home, with stand-ins for the shell and Hyprland.
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { run, tempDir } from './helpers.mjs'
 
@@ -152,6 +154,53 @@ describe('install', { concurrency: 4 }, () => {
       assert.match(path, /^\d+\//)
       assert.ok(statSync(join(plugin, path)).isFile())
     }
+  })
+
+  test('links and files at guessable staging paths are never written to', async () => {
+    const { dir, script } = home()
+    const outside = join(dir, 'outside')
+    mkdirSync(outside)
+    writeFileSync(join(outside, 'file'), 'mine')
+    for (const path of ['.local/lib', '.local/bin']) mkdirSync(join(dir, path), { recursive: true })
+    symlinkSync(outside, join(dir, '.local/lib/recall.new'))
+    symlinkSync(join(outside, 'file'), join(dir, '.local/bin/recall.new'))
+    symlinkSync(outside, join(dir, '.config/omarchy/plugins/.io.github.j3ffjessie.recall.staging'))
+    assert.equal((await script('install.sh')).code, 0)
+    assert.deepEqual(readdirSync(outside), ['file'])
+    assert.equal(readFileSync(join(outside, 'file'), 'utf8'), 'mine')
+    assert.ok(lstatSync(join(dir, '.local/bin/recall.new')).isSymbolicLink())
+    // Its own staging folders are gone.
+    assert.deepEqual(readdirSync(join(dir, '.local/lib')).sort(), ['recall', 'recall.new'])
+    assert.deepEqual(readdirSync(join(dir, '.local/bin')).sort(), ['recall', 'recall.new'])
+  })
+
+  test('a link where the previous version would go stops the install', async () => {
+    const { dir, script } = home()
+    mkdirSync(join(dir, '.local/lib'), { recursive: true })
+    symlinkSync(join(dir, 'missing'), join(dir, '.local/lib/recall.previous'))
+    const list = () => readdirSync(join(dir, '.local/lib'))
+    assert.match((await script('install.sh')).err, /An earlier install was interrupted/)
+    assert.deepEqual(list(), ['recall.previous'])
+  })
+
+  test('only one install or uninstall runs at a time', async () => {
+    const { dir, script, snapshot } = home()
+    assert.equal((await script('install.sh')).code, 0)
+    const before = snapshot()
+    const holder = spawn('flock', [join(dir, '.config/omarchy/plugins'), 'sh', '-c', 'echo held; read -r _'])
+    try {
+      await once(holder.stdout, 'data')
+      for (const name of ['install.sh', 'uninstall.sh']) {
+        const result = await script(name)
+        assert.equal(result.code, 1)
+        assert.match(result.err, /another install or uninstall is running/)
+        assert.deepEqual(snapshot(), before)
+      }
+    } finally {
+      holder.stdin.end()
+      await once(holder, 'close')
+    }
+    assert.equal((await script('install.sh')).code, 0)
   })
 
   test('a clone made by omarchy plugin add is refused and left alone', async () => {

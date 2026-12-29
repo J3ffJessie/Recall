@@ -21,6 +21,8 @@ Column {
   readonly property alias filterInput: filterInput
   property var notes: []
   readonly property var shown: Model.filterNotes(notes, filterInput.text)
+  // Whether older notes were left out, because the list would be too large.
+  property bool more: false
   property bool loaded: false
   property string errorText: ""
 
@@ -69,12 +71,14 @@ Column {
     remover.running = true
   }
 
-  function listed(notes) {
+  function listed(reply) {
     lister.finished = true
-    if (notes) {
+    lister.output = null
+    if (reply) {
       // A new model moves the selection, so put it back.
       var index = list.currentIndex
-      root.notes = notes
+      root.notes = reply.notes
+      root.more = reply.more
       list.currentIndex = Math.max(0, Math.min(root.shown.length - 1, index))
       root.loaded = true
     } else {
@@ -97,13 +101,19 @@ Column {
     id: lister
     property bool again: false
     property bool finished: false
+    property var output: null
 
-    command: [root.launcher, "list", "--json"]
-    stdout: StdioCollector { id: listerOutput; waitForEnd: true }
-    onExited: function(exitCode) { root.listed(Model.parseNotes(exitCode, listerOutput.text)) }
+    command: [root.launcher, "list", "--json", "--max-bytes", String(Model.MAX_LIST_BYTES)]
+    // With no marker, output is passed on as it arrives and never piles up here.
+    stdout: SplitParser {
+      splitMarker: ""
+      onRead: function(data) { if (lister.output && !lister.output.add(data)) lister.signal(9) }
+    }
+    onExited: function(exitCode) { root.listed(Model.parseNotes(exitCode, lister.output ? lister.output.text() : "")) }
     onRunningChanged: {
       if (running) {
         finished = false
+        output = Model.collector(Model.MAX_LIST_BYTES)
         return
       }
       // A command that cannot start may stop running without ever exiting.
@@ -165,6 +175,23 @@ Column {
     highlightMoveDuration: 0
     spacing: Style.space(2)
     model: root.shown
+    footer: root.more ? moreNotes : null
+
+    Component {
+      id: moreNotes
+
+      Text {
+        width: list.width
+        padding: Style.spacing.controlPaddingX
+        textFormat: Text.PlainText
+        text: root.translations.t("notes.more")
+        wrapMode: Text.Wrap
+        color: root.foreground
+        opacity: 0.58
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+    }
 
     delegate: Rectangle {
       id: row

@@ -26,6 +26,12 @@ if [[ $purge == true && $name == recall && -d $data ]]; then
   [[ $answer == [yY]* ]] || { echo "Nothing was removed."; exit 1; }
 fi
 
+# Never at the same time as install.sh, which takes the same lock.
+if [[ -d $plugins ]]; then
+  exec {lock}<"$plugins"
+  flock -n "$lock" || { echo "recall: another install or uninstall is running. Try again when it is done." >&2; exit 1; }
+fi
+
 if grep -q -- "-- >>> $id " "$bindings" 2>/dev/null; then
   cleaned=$(mktemp)
   # The newline install.sh added before the block goes too, unless the file was

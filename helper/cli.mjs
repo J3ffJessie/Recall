@@ -13,8 +13,8 @@ process.umask(0o077)
 
 const USAGE = `Usage:
   recall add [text|-] [--type T] [--tag a,b] [--source S] [--shareable]
-  recall list [filters] [--limit N] [--json]
-  recall search <words...> [filters] [--limit N] [--json]
+  recall list [filters] [--limit N] [--json [--max-bytes N]]
+  recall search <words...> [filters] [--limit N] [--json [--max-bytes N]]
   recall export [id...] [filters] [--out FILE [--force]]
   recall edit <id>
   recall rm <id> [--yes]
@@ -31,7 +31,7 @@ const FILTERS = {
   since: { type: 'string' },
   shareable: { type: 'boolean' }
 }
-const LISTING = { ...FILTERS, limit: { type: 'string' }, json: { type: 'boolean' } }
+const LISTING = { ...FILTERS, limit: { type: 'string' }, json: { type: 'boolean' }, 'max-bytes': { type: 'string' } }
 
 const usage = message => new RecallError('USAGE', message)
 
@@ -52,6 +52,12 @@ function withStore(work) {
   }
 }
 
+function positive(values, name) {
+  if (values[name] === undefined) return undefined
+  if (!/^[1-9]\d{0,8}$/.test(values[name])) throw usage(`--${name} needs a positive number.`)
+  return Number(values[name])
+}
+
 function filters(values) {
   if (values.type !== undefined && !TYPES.includes(values.type)) throw usage(`Unknown type. Use one of: ${TYPES.join(', ')}.`)
   const tags = normalizeTags(values.tag)
@@ -63,11 +69,7 @@ function filters(values) {
     if (start.getDate() !== Number(date) || start.getMonth() !== month - 1) throw usage('--since needs a date like 2026-12-28.')
     since = start.toISOString()
   }
-  let limit
-  if (values.limit !== undefined) {
-    if (!/^[1-9]\d{0,8}$/.test(values.limit)) throw usage('--limit needs a positive number.')
-    limit = Number(values.limit)
-  }
+  const limit = positive(values, 'limit')
   return { type: values.type, tag: tags[0], since, shareable: values.shareable, limit }
 }
 
@@ -108,11 +110,51 @@ async function add({ values, positionals }) {
   console.log(values.json ? JSON.stringify({ ok: true, id }) : `Saved ${id.slice(0, 8)}`)
 }
 
+// Prints { notes, more } in at most maxBytes bytes: the newest entries that fit,
+// and whether any were left out. It is all ASCII, so a reader can count
+// characters as bytes, and can split it anywhere.
+function printCapped(options, maxBytes) {
+  const notes = []
+  const total = withStore(store => {
+    let size = '{"notes":[],"more":false}\n'.length
+    for (const entry of store.entries(options)) {
+      const note = JSON.stringify(entry).replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+      size += note.length + 1
+      if (size > maxBytes) break
+      notes.push(note)
+    }
+    return store.count(options)
+  })
+  console.log(`{"notes":[${notes.join(',')}],"more":${total > notes.length}}`)
+}
+
+// Prints the same as JSON.stringify(entries, null, 2), but reads each entry
+// only once the reader has taken the last, so a list of any size fits in memory.
+async function printJson(options) {
+  const store = openStore()
+  try {
+    let before = '[\n  '
+    for (const entry of store.entries(options)) {
+      const text = before + JSON.stringify(entry, null, 2).replaceAll('\n', '\n  ')
+      before = ',\n  '
+      if (!process.stdout.write(text)) await new Promise(resolve => process.stdout.once('drain', resolve))
+    }
+    console.log(before === ',\n  ' ? '\n]' : '[]')
+  } finally {
+    store.close()
+  }
+}
+
 function printEntries(values, words) {
   const options = filters(values)
-  const limit = options.limit ?? (values.json ? -1 : 50)
+  const maxBytes = positive(values, 'max-bytes')
+  if (maxBytes !== undefined) {
+    if (!values.json) throw usage('--max-bytes only applies with --json.')
+    return printCapped({ ...options, words }, maxBytes)
+  }
+  if (values.json) return printJson({ ...options, words })
+  const limit = options.limit ?? 50
   const { entries, total } = withStore(store => store.query({ ...options, words, limit }))
-  if (values.json) return console.log(JSON.stringify(entries, null, 2))
   for (const entry of entries) {
     const line = printable(entry.text.trim().split(/\r?\n/)[0])
     const title = [...line].length > 80 ? [...line].slice(0, 79).join('') + '…' : line
@@ -257,7 +299,7 @@ const COMMANDS = {
   list: {
     run: ({ values, positionals }) => {
       if (positionals.length) throw usage('list takes no words. Use: recall search <words...>')
-      printEntries(values, [])
+      return printEntries(values, [])
     },
     options: LISTING
   },
@@ -265,7 +307,7 @@ const COMMANDS = {
     run: ({ values, positionals }) => {
       const words = positionals.flatMap(word => word.split(/\s+/)).filter(Boolean)
       if (!words.length) throw usage('Give at least one word to search for.')
-      printEntries(values, words)
+      return printEntries(values, words)
     },
     options: LISTING
   },

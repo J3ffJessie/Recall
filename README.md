@@ -75,6 +75,8 @@ Press **SUPER+ALT+N**, right-click the bar icon, or press Ctrl+L in the form. Th
 | Ctrl+K | set up the keys that open recall |
 | Esc, a click outside, SUPER+ALT+N | close |
 
+The list holds up to 8 MB of notes, which is many thousands. Past that it shows the newest ones and says so: use `recall search` for the rest.
+
 Leaving an edit without saving keeps the changes in memory. The list marks that note, and opening it again brings them back. To drop them, undo them with Ctrl+Z before leaving. A new note you had started waits while you edit others.
 
 ## Keys that open recall
@@ -174,7 +176,7 @@ echo "from a script" | recall add - --type til --tag shell
 | `recall voice` | the filter for dictation tools, described above |
 | `recall help` | shows the usage |
 
-`list`, `search` and `export` accept `--type`, `--tag`, `--since YYYY-MM-DD` and `--shareable`. `list` and `search` also accept `--json` and `--limit`, and show 50 notes unless you use either. An ID can be shortened to its first 4 or more characters.
+`list`, `search` and `export` accept `--type`, `--tag`, `--since YYYY-MM-DD` and `--shareable`. `list` and `search` also accept `--json` and `--limit`, and show 50 notes unless you use either. With `--json`, `--max-bytes N` limits the size of the output: it prints `{"notes": [...], "more": true}`, with the newest notes that fit and whether any were left out. An ID can be shortened to its first 4 or more characters.
 
 Search matches parts of words in the text, tags and source, and every word must match.
 
@@ -268,7 +270,7 @@ test/live.sh              # the overlay with real key presses (hands off for a m
 ./uninstall.sh --dev
 ```
 
-The overlay reads and changes notes only through the command: `recall add --json -` to save, `recall list --json` to list and `recall rm` to delete. All SQL is in `helper/store.mjs`.
+The overlay reads and changes notes only through the command: `recall add --json -` to save, `recall list --json --max-bytes` to list and `recall rm` to delete. All SQL is in `helper/store.mjs`.
 
 - The shell caches QML by path, so `install.sh` puts each build in its own folder.
 - Never start a second Quickshell to test.

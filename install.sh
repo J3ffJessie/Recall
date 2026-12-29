@@ -18,7 +18,6 @@ lib=$HOME/.local/lib/$name
 bin=$HOME/.local/bin/$name
 plugins=$HOME/.config/omarchy/plugins
 target=$plugins/$id
-staging=$plugins/.$id.staging
 previous=$plugins/.$id.previous
 shell_config=$HOME/.config/omarchy/shell.json
 bindings=$HOME/.config/hypr/bindings.lua
@@ -53,6 +52,12 @@ n_key_is() { [[ $(n_key "$1") == "$2" ]]; }
 
 # ---- 1. Check before touching anything
 
+mkdir -p "$(dirname "$lib")" "$(dirname "$bin")" "$plugins"
+# One install or uninstall at a time. Locking the folder itself needs no lock
+# file, and the lock ends with this script.
+exec {lock}<"$plugins"
+flock -n "$lock" || fail "another install or uninstall is running. Try again when it is done."
+
 [[ $(omarchy-shell shell ping 2>/dev/null) ]] || fail "omarchy-shell is not running."
 "$node" -e 'require("node:sqlite")' 2>/dev/null || fail "Node with built-in SQLite is needed."
 if [[ -e $bin ]] && ! grep -q "Installed by recall's install.sh" "$bin"; then
@@ -74,8 +79,10 @@ if [[ $name == recall ]]; then
   bound=$(n_key 72)
   [[ -z $bound || $bound == "Recall notes" ]] || grep -qs '"Recall notes"' "$bindings" || fail "SUPER+ALT+N is already used for: $bound"
 fi
-[[ ! -e $lib.previous && ! -e $bin.previous && ! -e $previous ]] ||
-  fail "An earlier install was interrupted. Look at $lib.previous, $bin.previous and $previous, then restore or remove them."
+for path in "$lib.previous" "$bin.previous" "$previous"; do
+  [[ ! -e $path && ! -L $path ]] ||
+    fail "An earlier install was interrupted. Look at $lib.previous, $bin.previous and $previous, then restore or remove them."
+done
 
 # ---- 2. Check the source
 
@@ -101,7 +108,7 @@ had_lib=false had_bin=false had_plugin=false
 put_back() {
   if [[ -e $2 ]]; then
     rm -rf "$1"
-    mv "$2" "$1"
+    mv -T "$2" "$1"
   elif [[ $3 == false ]]; then
     rm -rf "$1"
   fi
@@ -111,13 +118,13 @@ undo() {
   [[ $finished == false ]] || return 0
   set +e
   echo "recall: install failed, putting things back." >&2
-  rm -rf "$staging" "$lib.new" "$bin.new"
+  rm -rf "${stages[@]}"
   [[ $was_enabled == true ]] || { enabled && omarchy-plugin-disable "$id" >/dev/null; }
   if [[ $keys_changed == true ]]; then
     cat "$scratch/bindings.lua" >"$bindings"
     hyprctl reload >/dev/null
   fi
-  rm -rf "$scratch"
+  [[ -z $scratch ]] || rm -rf "$scratch"
   if [[ $swapped == true ]]; then
     put_back "$lib" "$lib.previous" "$had_lib"
     put_back "$bin" "$bin.previous" "$had_bin"
@@ -130,20 +137,34 @@ undo() {
 }
 swapped=false
 keys_changed=false
+stages=()
+scratch=
 old_build=$(status | jq -r '.build // empty' 2>/dev/null || true)
-scratch=$(mktemp -d)
 trap undo EXIT
+scratch=$(mktemp -d)
 
 # ---- 3. Helper and command, tried on a scratch database first
 
-mkdir -p "$(dirname "$lib")" "$(dirname "$bin")" "$plugins"
-rm -rf "$lib.new" "$staging"
-cp -r helper "$lib.new"
-sed "s/@NAME@/$name/" bin/recall >"$bin.new"
-chmod 755 "$bin.new"
+# Everything is staged in new private folders with unpredictable names. Each is
+# beside its destination, so that moving it into place is a single rename.
+# Sets `stage` to a new folder made from the template in $1.
+new_stage() {
+  stage=$(mktemp -d "$1")
+  stages+=("$stage")
+}
+new_stage "$(dirname "$lib")/.$name.XXXXXXXXXX"
+new_lib=$stage/lib
+new_stage "$(dirname "$bin")/.$name.XXXXXXXXXX"
+new_bin=$stage/bin
+new_stage "$plugins/.$id.XXXXXXXXXX"
+staging=$stage/plugin
+
+cp -r helper "$new_lib"
+sed "s/@NAME@/$name/" bin/recall >"$new_bin"
+chmod 755 "$new_bin"
 check_db=$scratch/recall.db
-echo '{"v":1,"text":"install check"}' | RECALL_DB=$check_db "$node" "$lib.new/cli.mjs" add --json - >/dev/null
-RECALL_DB=$check_db "$node" "$lib.new/cli.mjs" list | grep -q "install check"
+echo '{"v":1,"text":"install check"}' | RECALL_DB=$check_db "$node" "$new_lib/cli.mjs" add --json - >/dev/null
+RECALL_DB=$check_db "$node" "$new_lib/cli.mjs" list | grep -q "install check"
 
 # The shell caches QML by path, so each build gets a folder of its own. In the
 # same folder, an upgrade would go on running the old code.
@@ -158,19 +179,21 @@ omarchy-plugin-validate "$staging"
 # ---- 4. Back up the shell config if enabling will change it
 
 if [[ $name == recall && $was_enabled == false && -f $shell_config ]]; then
-  cp -p "$shell_config" "$shell_config.bak.$(date +%s)"
+  cp -p "$shell_config" "$(mktemp "$shell_config.bak.$(date +%s).XXXXXX")"
 fi
 
 # ---- 5. Swap everything in
 
 swapped=true
-if [[ -e $lib ]]; then mv "$lib" "$lib.previous"; fi
-mv "$lib.new" "$lib"
-if [[ -e $bin ]]; then mv "$bin" "$bin.previous"; fi
-mv "$bin.new" "$bin"
+if [[ -e $lib ]]; then mv -T "$lib" "$lib.previous"; fi
+mv -T "$new_lib" "$lib"
+if [[ -e $bin ]]; then mv -T "$bin" "$bin.previous"; fi
+mv -T "$new_bin" "$bin"
 # The shell ignores hidden folders, and sees each move as one change.
-if [[ -e $target ]]; then mv "$target" "$previous"; fi
-mv "$staging" "$target"
+if [[ -e $target ]]; then mv -T "$target" "$previous"; fi
+mv -T "$staging" "$target"
+# Now empty. Removed before waiting below, because this reloads the plugins too.
+rm -rf "${stages[@]}"
 omarchy-shell shell rescanPlugins >/dev/null
 
 # ---- 6. Enable, then wait until this very build answers
@@ -182,7 +205,7 @@ settled_build "$build" || fail "the overlay did not load. See: qs log -p \"\$OMA
 # ---- 7. The keys
 
 if [[ $name == recall ]] && ! { grep -q -- "-- >>> $id " "$bindings" && grep -q '"Recall notes"' "$bindings"; }; then
-  cp -p "$bindings" "$bindings.bak.$(date +%s)"
+  cp -p "$bindings" "$(mktemp "$bindings.bak.$(date +%s).XXXXXX")"
   cp "$bindings" "$scratch/bindings.lua"
   errors=$(hyprctl configerrors)
   notes_key="o.bind(\"SUPER + ALT + N\", \"Recall notes\", \"omarchy-shell shell toggle $id notes\")"

@@ -126,8 +126,8 @@ export class Store {
     return this.db.prepare('SELECT 1 FROM entries WHERE id = ?').get(id) !== undefined
   }
 
-  // Newest first. Returns { entries, total }, where total ignores the limit.
-  query({ ids, type, tag, since, shareable, words = [], limit = -1 } = {}) {
+  // The FROM and WHERE of a query, with the values to bind.
+  filter({ ids, type, tag, since, shareable, words = [] }) {
     const where = []
     const values = []
     const add = (sql, ...bound) => { where.push(sql); values.push(...bound) }
@@ -141,13 +141,30 @@ export class Store {
       add(`(text LIKE ? ESCAPE '\\' OR source LIKE ? ESCAPE '\\'
         OR EXISTS (SELECT 1 FROM entry_tags WHERE entry_seq = seq AND tag LIKE ? ESCAPE '\\'))`, pattern, pattern, pattern)
     }
-    const from = 'FROM entries' + (where.length ? ' WHERE ' + where.join(' AND ') : '')
+    return { from: 'FROM entries' + (where.length ? ' WHERE ' + where.join(' AND ') : ''), values }
+  }
+
+  // Yields entries, newest first. Each is read only when asked for, so the
+  // caller decides how many are in memory.
+  *entries({ limit = -1, ...options } = {}) {
+    const { from, values } = this.filter(options)
     const rows = this.db.prepare(`
       SELECT id, type, text, source, shareable, created_at, updated_at,
         (SELECT json_group_array(tag ORDER BY tag) FROM entry_tags WHERE entry_seq = seq) AS tags
-      ${from} ORDER BY created_at DESC, seq DESC LIMIT ?`).all(...values, limit)
-    const total = limit < 0 ? rows.length : this.db.prepare(`SELECT count(*) AS n ${from}`).get(...values).n
-    return { total, entries: rows.map(row => ({ ...row, tags: JSON.parse(row.tags), shareable: row.shareable === 1 })) }
+      ${from} ORDER BY created_at DESC, seq DESC LIMIT ?`).iterate(...values, limit)
+    for (const row of rows) yield { ...row, tags: JSON.parse(row.tags), shareable: row.shareable === 1 }
+  }
+
+  // How many entries match, whatever the limit.
+  count(options) {
+    const { from, values } = this.filter(options)
+    return this.db.prepare(`SELECT count(*) AS n ${from}`).get(...values).n
+  }
+
+  // Newest first. Returns { entries, total }, where total ignores the limit.
+  query(options = {}) {
+    const entries = [...this.entries(options)]
+    return { entries, total: (options.limit ?? -1) < 0 ? entries.length : this.count(options) }
   }
 
   // Finds one entry by its ID or a unique prefix of at least 4 characters.

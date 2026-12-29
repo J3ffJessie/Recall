@@ -21,6 +21,7 @@
   "notes.saved": "Changes saved",
   "notes.none": "No notes match",
   "notes.empty": "No notes yet",
+  "notes.more": "Older notes are not shown or searched here. To find them, run recall search in a terminal.",
   "notes.error.list": "Your notes could not be read. Run recall list in a terminal to see why.",
   "notes.error.delete": "The note could not be deleted.",
   "notes.error.traces": "Deleted, but traces may stay in the database files while another program uses them.",
