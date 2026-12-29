@@ -106,6 +106,37 @@ test('an invalid or failed edit changes nothing and keeps the work', async () =>
   assert.deepEqual(await recall.json('list'), [before])
 })
 
+test('an entry changed or deleted while the editor is open is never overwritten', async () => {
+  const { dir, db, recall } = sandbox()
+  // Another program may change an entry without touching updated_at.
+  const sql = statement => `sqlite3 "${db}" "PRAGMA foreign_keys = ON; ${statement}"`
+  const changes = {
+    text: id => `echo '{"v":1,"id":"${id}","text":"theirs"}' | "${process.execPath}" "${CLI}" add --json - >/dev/null`,
+    'text only': () => sql("UPDATE entries SET text = 'theirs'"),
+    tags: () => sql("INSERT INTO entry_tags SELECT seq, 'theirs' FROM entries"),
+    deleted: () => sql('DELETE FROM entries')
+  }
+  for (const [name, change] of Object.entries(changes)) {
+    await recall(['add', 'old'])
+    const [before] = await recall.json('list')
+    const { code, out, err } = await recall(['edit', before.id], {
+      env: { EDITOR: editor(dir, `${change(before.id)} || exit 9\nsed -i s/old/mine/ "$1"`), XDG_RUNTIME_DIR: dir }
+    })
+    assert.equal(code, 1, name)
+    assert.equal(out, '', name)
+    assert.match(err, name === 'deleted' ? /was deleted in the meantime/ : /was changed in the meantime/)
+    assert.match(readFileSync(/kept in (.*)/.exec(err)[1], 'utf8'), /mine/)
+    const after = await recall.json('list')
+    if (name === 'deleted') assert.deepEqual(after, [])
+    else {
+      assert.equal(after.length, 1)
+      assert.match(JSON.stringify(after), /theirs/)
+      assert.doesNotMatch(JSON.stringify(after), /mine/)
+      await recall(['rm', before.id, '--yes'])
+    }
+  }
+})
+
 test('the edit file round-trips awkward text', () => {
   for (const text of ['a', 'a\n', '\n---\nb\n\n', 'type: x\r\nb']) {
     const entry = { type: 'til', tags: ['a', 'b'], source: null, shareable: false, text }

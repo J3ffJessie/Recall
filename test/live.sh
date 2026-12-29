@@ -138,6 +138,14 @@ check "saving goes back to the same search" "$(status shown)" 2
 voice 'recall open'; sleep 0.4; voice 'Unsaved.'; voice 'recall notes'; sleep 0.4; shot unsaved
 voice 'recall open'; sleep 0.4; voice 'recall save'; wait_for view notes 20
 check "an unsaved edit is kept until it is saved" "$(rows 'map(select(.text == "zebra one And more. Unsaved.")) | length')" 1
+# Changed elsewhere during an edit: neither version is lost
+voice 'recall open'; sleep 0.4; voice 'Mine.'
+jq -nc --arg id "$(status editing)" '{v: 1, id: $id, text: "theirs"}' | "$real" add --json - >/dev/null
+voice 'recall save'; wait_for phase editing 20; sleep 0.3
+check "an edit never replaces a newer change" "$(status view) $(status error | cut -c1-39) $(rows 'map(select(.text | endswith("Mine."))) | length')" "capture This note was changed somewhere else 0"
+voice 'recall save'; wait_for view notes 20
+check "saving again keeps both" "$(rows 'map(select(.text == "theirs" or (.text | endswith("Mine.")))) | length')" 2
+"$real" rm "$(rows 'map(select(.text == "theirs"))[0].id' | tr -d '"')" --yes >/dev/null
 voice 'recall new note'; voice 'recall save'; wait_for opened false 20
 check "the new note waited while others were edited" "$(rows '.[0].text')" '"Half a thought."'
 check "open recall notes" "$(voice 'Open recall notes.')|$(status view)" "|notes"

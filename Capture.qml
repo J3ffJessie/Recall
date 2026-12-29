@@ -30,7 +30,13 @@ Item {
   property string editingId: ""
   property var savedDraft: null
   property var newDraft: null
-  // Edits left without saving, by note ID.
+  // What a save may replace: the note as it was opened, and what was already
+  // sent, because a save that timed out may still have worked.
+  property var expected: []
+  // Set once the note turned out to be changed or deleted elsewhere. The edit
+  // is then saved as a new note with this ID, so neither version is lost.
+  property string copyId: ""
+  // Edits left without saving, by note ID: { draft, expected, copyId }.
   property var unsaved: ({})
 
   // A draft keeps its ID until it is saved, so retries never add a second entry.
@@ -109,9 +115,9 @@ Item {
     root.endBurst()
   }
 
-  function setUnsaved(id, draft) {
+  function setUnsaved(id, edit) {
     var next = Object.assign({}, root.unsaved)
-    if (draft) next[id] = draft
+    if (edit) next[id] = edit
     else delete next[id]
     root.unsaved = next
   }
@@ -126,8 +132,11 @@ Item {
     root.loadDraft(Model.noteDraft(note))
     // Read back, because a text box normalizes some characters.
     root.savedDraft = root.readDraft()
-    if (root.unsaved[note.id]) root.loadDraft(root.unsaved[note.id])
-    root.errorText = ""
+    var edit = root.unsaved[note.id]
+    if (edit) root.loadDraft(edit.draft)
+    root.expected = edit ? edit.expected : [Model.noteContent(note)]
+    root.copyId = edit ? edit.copyId : ""
+    root.errorText = root.copyId ? strings.t("error.CONFLICT") : ""
     root.heardText = ""
     root.view = "capture"
     root.focusView()
@@ -136,8 +145,11 @@ Item {
   // Puts the new note back in the form.
   function leaveEdit(keepChanges) {
     if (!root.editingId) return
-    root.setUnsaved(root.editingId, keepChanges && root.editChanged() ? root.readDraft() : null)
+    root.setUnsaved(root.editingId, keepChanges && root.editChanged()
+      ? { draft: root.readDraft(), expected: root.expected, copyId: root.copyId } : null)
     root.editingId = ""
+    root.expected = []
+    root.copyId = ""
     root.loadDraft(root.newDraft)
   }
 
@@ -303,7 +315,8 @@ Item {
       root.errorText = strings.t("error.EMPTY")
       return
     }
-    if (root.editingId && !root.editChanged()) return root.showNotes()
+    // After an attempt, the saved note may differ from what was opened.
+    if (root.editingId && !root.editChanged() && root.expected.length < 2) return root.showNotes()
     root.advance("submit", null)
   }
 
@@ -320,7 +333,13 @@ Item {
   function startSave() {
     root.errorText = ""
     root.submittedAt = Date.now()
-    helper.payload = Model.message(root.editingId || root.draftId, root.readDraft())
+    var draft = root.readDraft()
+    if (root.editingId && !root.copyId) {
+      helper.payload = Model.message(root.editingId, draft, root.expected)
+      root.expected = root.expected.concat([Model.draftContent(draft)])
+    } else {
+      helper.payload = Model.message(root.copyId || root.draftId, draft)
+    }
     helper.stdinEnabled = true
     helper.running = true
     saveTimeout.restart()
@@ -333,6 +352,7 @@ Item {
 
   function finishSave() {
     var edited = root.editingId !== ""
+    var copied = root.copyId !== ""
     if (edited) {
       root.leaveEdit(false)
     } else {
@@ -345,7 +365,7 @@ Item {
       // Coming back to the list, so its search and selection stay.
       root.view = "notes"
       root.showNotes()
-      root.heardText = strings.t("notes.saved")
+      root.heardText = copied ? strings.t("notes.copied") : strings.t("notes.saved")
     } else {
       root.hide()
     }
@@ -353,6 +373,7 @@ Item {
   }
 
   function showFailure(reply) {
+    if (root.editingId && !root.copyId && (reply.code === "CONFLICT" || reply.code === "NOT_FOUND")) root.copyId = Model.newId()
     root.applyQueue(false)
     root.errorText = strings.t("error." + reply.code, reply.message || strings.t("error.REPLY"))
     root.reopen()

@@ -79,6 +79,8 @@ The list holds up to 8 MB of notes, which is many thousands. Past that it shows 
 
 Leaving an edit without saving keeps the changes in memory. The list marks that note, and opening it again brings them back. To drop them, undo them with Ctrl+Z before leaving. A new note you had started waits while you edit others.
 
+If a note was changed or deleted somewhere else while you edited it, such as in a terminal, your edit does not replace that. The overlay says so, and Enter then saves your version as a new note.
+
 ## Keys that open recall
 
 Click **Set up keys** in the overlay, press Ctrl+K there, or middle-click the bar icon. It shows which keys open recall now, and its button opens `~/.config/hypr/bindings.lua` in your editor, like Setup > Keyboard > Keybindings in the Omarchy menu.
@@ -242,6 +244,7 @@ Entries live in `~/.local/share/recall/recall.db`, a SQLite database that other 
 - **Drafts are only in memory.** Restarting the shell or changing any plugin loses an unsaved one.
 - **Pasted text is plain text.** The overlay turns non-breaking spaces into spaces and other line endings into newlines. `recall add -` keeps text exactly.
 - **`recall edit` needs an editor that waits** until you close the file. With one that returns at once, it reports "No changes" and your edit is lost.
+- **`recall edit` never overwrites a newer change.** If the note was changed or deleted while your editor was open, nothing is saved, and it tells you where your edit is kept.
 - **To remove a secret, use `recall rm`, not `recall edit`.** Your editor may keep its own history of the old text. Neither command can reach filesystem snapshots, backups or earlier exports.
 
 ## Check by hand

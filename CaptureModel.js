@@ -20,17 +20,25 @@ function parseTags(text) {
   })
 }
 
-// The one JSON message `recall add --json -` reads from standard input.
-function message(id, draft) {
-  return JSON.stringify({
-    v: 1,
-    id: id,
+// What a draft holds once it is saved.
+function draftContent(draft) {
+  return {
     type: draft.type,
     text: draft.text,
     tags: parseTags(draft.tags),
     source: String(draft.source || "").trim() || null,
     shareable: draft.shareable === true
-  })
+  }
+}
+
+function noteContent(note) {
+  return { type: note.type, text: note.text, tags: note.tags, source: note.source, shareable: note.shareable }
+}
+
+// The one JSON message `recall add --json -` reads from standard input. With
+// `expected`, a list of contents, it only replaces a note that has one of them.
+function message(id, draft, expected) {
+  return JSON.stringify(Object.assign({ v: 1, id: id }, draftContent(draft), expected ? { expected: expected } : {}))
 }
 
 // Returns { ok: true } or { ok: false, code, message }.
@@ -251,7 +259,7 @@ function bindLines(binds, pluginId) {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    TYPES: TYPES, newId: newId, parseTags: parseTags, message: message, parseReply: parseReply, step: step,
+    TYPES: TYPES, newId: newId, parseTags: parseTags, draftContent: draftContent, noteContent: noteContent, message: message, parseReply: parseReply, step: step,
     MAX_LIST_BYTES: MAX_LIST_BYTES, collector: collector, parseNotes: parseNotes, filterNotes: filterNotes, title: title, noteDraft: noteDraft,
     spokenTags: spokenTags, spokenSource: spokenSource, parseVoice: parseVoice, insertion: insertion, isDictated: isDictated,
     parseBinds: parseBinds, boundKeys: boundKeys, bindLines: bindLines

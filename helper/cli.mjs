@@ -87,6 +87,7 @@ async function add({ values, positionals }) {
   const fromStdin = positionals.length === 1 && positionals[0] === '-'
   let entry
   let id
+  let expected
   if (values.json && fromStdin) {
     let message
     try {
@@ -95,7 +96,10 @@ async function add({ values, positionals }) {
       if (error instanceof RecallError) throw error
     }
     if (message?.v !== 1) throw new RecallError('PROTOCOL', 'Unsupported message. The plugin and the recall command may be different versions.')
-    ;({ id, ...entry } = message)
+    ;({ id, expected, ...entry } = message)
+    if (expected !== undefined && !(Array.isArray(expected) && expected.every(entry => Array.isArray(entry?.tags)))) {
+      throw new RecallError('PROTOCOL', 'expected must be a list of entries.')
+    }
   } else {
     if (!positionals.length) throw usage('Nothing to save. Give the text, or - to read it from standard input.')
     const text = fromStdin ? (await readStdin()).replace(/\r?\n$/, '') : positionals.join(' ')
@@ -103,7 +107,7 @@ async function add({ values, positionals }) {
   }
   id = withStore(store => {
     const replaces = id !== undefined && store.has(String(id))
-    const saved = store.save(entry, id)
+    const saved = store.save(entry, id, expected)
     if (replaces) scrub(store)
     return saved
   })
@@ -225,8 +229,7 @@ function edit({ positionals }) {
   try {
     if (result.status !== 0) throw new RecallError('EDITOR', 'The editor reported an error, so nothing was changed.')
     withStore(store => {
-      store.find(entry.id)
-      store.save(parseEditFile(after), entry.id)
+      store.save(parseEditFile(after), entry.id, [entry])
       scrub(store)
     })
   } catch (error) {

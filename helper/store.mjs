@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 export const TYPES = ['til', 'fix', 'read', 'task']
 const MAX_TEXT = 100000
@@ -48,6 +49,12 @@ export function validate({ type = 'til', text, tags, source, shareable = false }
   }
   if (typeof shareable !== 'boolean') throw invalid('Shareable must be true or false.')
   return { type, text, tags: normalizeTags(tags), source: link, shareable }
+}
+
+// Whether two entries say the same, whatever their dates and tag order.
+function sameContent(a, b) {
+  const content = ({ type, text, tags, source, shareable }) => ({ type, text, tags: [...tags].sort(), source, shareable })
+  return isDeepStrictEqual(content(a), content(b))
 }
 
 const likePattern = word => '%' + word.replace(/[\\%_]/g, '\\$&') + '%'
@@ -103,12 +110,22 @@ export class Store {
   }
 
   // Inserts, or updates when the ID exists, so a retry after an unknown
-  // outcome can never leave two rows.
-  save(entry, id = randomUUID()) {
+  // outcome can never leave two rows. With `expected`, a list of
+  // entries, it only replaces an entry that has the content of one of them.
+  save(entry, id = randomUUID(), expected) {
     if (typeof id !== 'string' || !UUID.test(id)) throw invalid('Invalid entry ID.')
     const { type, text, tags, source, shareable } = validate(entry)
     const now = new Date().toISOString()
     this.transaction(() => {
+      // No one else can write between this check and the save. The content is
+      // compared, because two changes can share one updated_at.
+      if (expected) {
+        const [current] = this.entries({ ids: [id] })
+        if (!current) throw new RecallError('NOT_FOUND', 'The entry was deleted in the meantime, so nothing was saved.')
+        if (!expected.some(entry => sameContent(entry, current))) {
+          throw new RecallError('CONFLICT', 'The entry was changed in the meantime, so nothing was saved.')
+        }
+      }
       const { seq } = this.db.prepare(`
         INSERT INTO entries (id, type, text, source, shareable, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)

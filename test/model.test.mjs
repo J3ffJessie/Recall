@@ -26,6 +26,37 @@ test('the real helper accepts the message', async () => {
   assert.equal(JSON.parse(model.message(id, { text: 'x', source: ' ' })).source, null)
 })
 
+test('an edit replaces what was opened or sent before, and nothing else', async () => {
+  const { recall } = sandbox()
+  const id = model.newId()
+  const send = async (draft, expected) => {
+    const { code, out } = await recall(['add', '--json', '-'], { input: model.message(id, draft, expected) })
+    return model.parseReply(code, out)
+  }
+  const list = () => recall.json('list')
+  // The tags sort differently here than in SQLite, and the source is trimmed.
+  const first = { type: 'fix', text: 'one', tags: '\u{1f9e0} \uff5e b a', source: ' https://x.test ', shareable: true }
+  assert.equal((await send(first)).ok, true)
+  const expected = [model.noteContent((await list())[0])]
+
+  // This save works, but suppose the overlay gave up waiting for the reply.
+  const second = { ...first, text: 'two' }
+  assert.equal((await send(second, expected)).ok, true)
+  expected.push(model.draftContent(second))
+  const third = { ...second, text: 'three', tags: 'c' }
+  assert.equal((await send(third, expected)).ok, true, 'a retry is not a conflict')
+
+  // Someone else changes only a tag.
+  await send({ ...third, tags: 'c d' })
+  const theirs = await list()
+  assert.equal((await send({ ...third, text: 'four' }, [model.draftContent(third)])).code, 'CONFLICT')
+  assert.deepEqual(await list(), theirs)
+  await recall(['rm', id, '--yes'])
+  assert.equal((await send(third, [model.draftContent(third)])).code, 'NOT_FOUND')
+  assert.deepEqual(await list(), [])
+  for (const bad of [{}, 'x', [null], [{}]]) assert.equal((await send(third, bad)).code, 'PROTOCOL')
+})
+
 test('IDs are valid and distinct', () => {
   const ids = new Set(Array.from({ length: 1000 }, model.newId))
   assert.equal(ids.size, 1000)
@@ -70,7 +101,7 @@ test('every string the overlay asks for exists', () => {
   const qml = ['Capture.qml', 'NotesView.qml', 'KeysView.qml', 'BarWidget.qml'].map(name => readFileSync(new URL(name, plugin), 'utf8')).join('')
   const keys = [...qml.matchAll(/(?:strings|translations)\.t\("([^"]+)"\)/g)].map(match => match[1])
   assert.ok(keys.length > 4)
-  for (const key of [...keys, ...TYPES.map(type => 'type.' + type)]) assert.ok(key in strings, key)
+  for (const key of ['error.CONFLICT', 'error.NOT_FOUND', ...keys, ...TYPES.map(type => 'type.' + type)]) assert.ok(key in strings, key)
 })
 
 test('every Text in the overlay shows plain text', () => {

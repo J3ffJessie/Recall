@@ -19,6 +19,7 @@
   "notes.confirm": "Delete \"%1\"? Press Ctrl+D again to delete it, or Esc to keep it.",
   "notes.unsaved": "Unsaved changes",
   "notes.saved": "Changes saved",
+  "notes.copied": "Saved as a new note",
   "notes.none": "No notes match",
   "notes.empty": "No notes yet",
   "notes.more": "Older notes are not shown or searched here. To find them, run recall search in a terminal.",
@@ -39,5 +40,7 @@
   "error.TIMEOUT": "Saving took too long. Your text is still here. Press Enter to try again.",
   "error.START": "The recall command could not start. Reinstall recall, then try again.",
   "error.REPLY": "The recall command failed. Your text is still here.",
-  "error.DB_BUSY": "The database is busy. Press Enter to try again."
+  "error.DB_BUSY": "The database is busy. Press Enter to try again.",
+  "error.CONFLICT": "This note was changed somewhere else, so your edit was not saved. Press Enter to save it as a new note, or Esc to go back.",
+  "error.NOT_FOUND": "This note was deleted somewhere else, so your edit was not saved. Press Enter to save it as a new note."
 }
